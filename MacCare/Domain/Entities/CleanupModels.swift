@@ -4,11 +4,13 @@ import Foundation
 enum CleanupSource: String, Codable, Sendable {
     case storageAnalyzer
     case fileBrowser
+    case largeOldFiles
 
     var displayName: String {
         switch self {
         case .storageAnalyzer: "Storage Analyzer"
         case .fileBrowser: "File Browser"
+        case .largeOldFiles: "Large & Old Files"
         }
     }
 }
