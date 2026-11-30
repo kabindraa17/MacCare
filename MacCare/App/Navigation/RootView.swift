@@ -1,0 +1,74 @@
+import SwiftUI
+
+struct RootView: View {
+    @Environment(AppState.self) private var appState
+
+    var body: some View {
+        @Bindable var appState = appState
+
+        NavigationSplitView {
+            SidebarView(selection: $appState.selection, isScanning: appState.scan.isScanning)
+        } detail: {
+            detail(for: appState.selection ?? .dashboard)
+        }
+        .alert(
+            appState.errors.current?.title ?? "Error",
+            isPresented: Binding(
+                get: { appState.errors.current != nil },
+                set: { if !$0 { appState.errors.current = nil } }
+            ),
+            presenting: appState.errors.current
+        ) { _ in
+            Button("OK", role: .cancel) {}
+        } message: { error in
+            Text(error.message)
+        }
+        .task { await appState.bootstrap() }
+    }
+
+    @ViewBuilder
+    private func detail(for item: SidebarItem) -> some View {
+        switch item {
+        case .dashboard:
+            DashboardView()
+        case .storageAnalyzer:
+            StorageAnalyzerView()
+        case .settings:
+            SettingsView()
+        default:
+            PlannedFeatureView(item: item)
+        }
+    }
+}
+
+private struct SidebarView: View {
+    @Binding var selection: SidebarItem?
+    let isScanning: Bool
+
+    var body: some View {
+        List(selection: $selection) {
+            ForEach(SidebarSection.allCases) { section in
+                Section(section.title) {
+                    ForEach(section.items) { item in
+                        row(for: item)
+                            .tag(item)
+                    }
+                }
+            }
+        }
+        .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 300)
+    }
+
+    private func row(for item: SidebarItem) -> some View {
+        HStack {
+            Label(item.title, systemImage: item.systemImage)
+            Spacer()
+            if item == .storageAnalyzer && isScanning {
+                ProgressView()
+                    .controlSize(.small)
+                    .accessibilityLabel("Scanning")
+            }
+        }
+        .foregroundStyle(item.plannedPhase == nil ? .primary : .secondary)
+    }
+}

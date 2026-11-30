@@ -1,0 +1,45 @@
+import SwiftUI
+
+struct DashboardView: View {
+    @Environment(AppState.self) private var appState
+
+    private let columns = [GridItem(.adaptive(minimum: 340), spacing: 16, alignment: .top)]
+
+    var body: some View {
+        let summary = appState.scan.lastSummary
+
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                DiskOverviewCard(state: appState.dashboard.volume)
+
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
+                    LastScanCard(
+                        summary: summary,
+                        isScanning: appState.scan.isScanning,
+                        canRescan: rescanLocation(for: summary) != nil,
+                        onOpenAnalyzer: { appState.selection = .storageAnalyzer },
+                        onRescan: {
+                            if let location = rescanLocation(for: summary) { appState.startScan(of: location) }
+                        }
+                    )
+                    CategoryBreakdownCard(summary: summary)
+                    LargestItemsCard(summary: summary)
+                    CleanupInsightsCard(summary: summary) { appState.selection = $0 }
+                }
+            }
+            .padding(20)
+        }
+        .navigationTitle("Dashboard")
+        .toolbar {
+            ToolbarItem {
+                Button("Refresh", systemImage: "arrow.clockwise") { appState.dashboard.refresh() }
+                    .help("Refresh disk information")
+            }
+        }
+        .onAppear { appState.dashboard.refresh() }
+    }
+
+    private func rescanLocation(for summary: ScanSummary?) -> ScanLocation? {
+        appState.locations.location(id: summary?.locationID)
+    }
+}
