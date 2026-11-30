@@ -11,6 +11,12 @@ protocol ScanLocationRepository: Sendable {
     func beginAccess(to location: ScanLocation) async throws -> SecurityScopedAccess
 }
 
+/// Stores a record of every item MacCare tried to move to the Trash.
+protocol CleanupHistoryRepository: Sendable {
+    func loadAll() async throws -> [CleanupRecord]
+    func append(_ records: [CleanupRecord]) async throws
+}
+
 /// Stores compact summaries of completed scans, newest first.
 protocol ScanSummaryRepository: Sendable {
     func loadRecent() async throws -> [ScanSummary]

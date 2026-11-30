@@ -158,6 +158,7 @@ struct LargestItemsCard: View {
 /// Entry points to the cleanup modules. Shows "not analyzed" honestly instead of made-up numbers.
 struct CleanupInsightsCard: View {
     let summary: ScanSummary?
+    let activity: DashboardViewModel.CleanupActivity?
     let onNavigate: (SidebarItem) -> Void
 
     var body: some View {
@@ -181,9 +182,18 @@ struct CleanupInsightsCard: View {
                 Divider()
                 insightRow(title: "Developer storage", detail: "Not analyzed yet", systemImage: "hammer", destination: .developerCleanup)
                 Divider()
-                insightRow(title: "Recent cleanups", detail: "MacCare hasn't moved any files yet", systemImage: "clock.arrow.circlepath", destination: .cleanupHistory)
+                insightRow(title: "Recent cleanups", detail: activityDetail, systemImage: "clock.arrow.circlepath", destination: .cleanupHistory)
             }
         }
+    }
+
+    private var activityDetail: String {
+        guard let activity, activity.itemCount > 0 else { return "MacCare hasn't moved anything to the Trash in the last 30 days" }
+        var text = "\(activity.itemCount.formatted()) item\(activity.itemCount == 1 ? "" : "s") moved to the Trash in 30 days (\(activity.bytes.formattedBytes))"
+        if let last = activity.lastDate {
+            text += ", last \(last.formatted(.relative(presentation: .named)))"
+        }
+        return text
     }
 
     private var largeFilesDetail: String {

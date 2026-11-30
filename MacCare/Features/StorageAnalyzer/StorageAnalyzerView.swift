@@ -54,7 +54,7 @@ struct StorageAnalyzerView: View {
             ScanProgressView(location: location, progress: progress) { appState.scan.cancel() }
 
         case .completed(let location, let result):
-            ScanResultView(location: location, result: result, model: appState.analyzer)
+            ScanResultView(location: location, result: result, model: appState.analyzer, operations: appState.analyzerFiles)
 
         case .cancelled(let location):
             ContentUnavailableView {

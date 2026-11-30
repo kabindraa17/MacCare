@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(AppState.self) private var appState
+    @AppStorage(DoubleClickAction.storageKey) private var doubleClickAction: DoubleClickAction = .quickLook
 
     var body: some View {
         let locations = appState.locations.locations
@@ -27,6 +28,17 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            Section {
+                Picker("Double-clicking a file", selection: $doubleClickAction) {
+                    ForEach(DoubleClickAction.allCases) { Text($0.title).tag($0) }
+                }
+            } header: {
+                Text("Files")
+            } footer: {
+                Text("Double-clicking a folder always opens it in MacCare. Quick Look previews without launching other apps. Press Space to preview the highlighted items at any time.")
+                    .foregroundStyle(.secondary)
+            }
+
             Section("Privacy & Permissions") {
                 LabeledContent("App Sandbox", value: "On")
                 LabeledContent("Network access", value: "None. All analysis happens on this Mac.")
@@ -40,7 +52,7 @@ struct SettingsView: View {
             }
 
             Section {
-                Text("Appearance, size and age thresholds, exclusions, protected folders and history retention arrive in a later phase.")
+                Text("Appearance, size and age thresholds, exclusions, protected folders and history retention arrive in Phase 5.")
                     .foregroundStyle(.secondary)
             }
         }

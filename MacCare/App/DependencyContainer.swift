@@ -7,6 +7,13 @@ final class DependencyContainer {
     let volumeInfo: any VolumeInfoProviding
     let locationRepository: any ScanLocationRepository
     let summaryRepository: any ScanSummaryRepository
+    let historyRepository: any CleanupHistoryRepository
+    let locationAccess: any LocationAccessProviding
+    let directoryLister: any DirectoryListing
+    let folderSizer: any FolderSizing
+    let metadataReader: any FileMetadataReading
+    let cleanupEngine: any FileCleaning
+    let fileActions: any FileActionsPerforming
     let folderPicker: any FolderPicking
 
     init(
@@ -14,32 +21,52 @@ final class DependencyContainer {
         volumeInfo: any VolumeInfoProviding,
         locationRepository: any ScanLocationRepository,
         summaryRepository: any ScanSummaryRepository,
+        historyRepository: any CleanupHistoryRepository,
+        locationAccess: any LocationAccessProviding,
+        directoryLister: any DirectoryListing,
+        folderSizer: any FolderSizing,
+        metadataReader: any FileMetadataReading,
+        cleanupEngine: any FileCleaning,
+        fileActions: any FileActionsPerforming,
         folderPicker: any FolderPicking
     ) {
         self.scanner = scanner
         self.volumeInfo = volumeInfo
         self.locationRepository = locationRepository
         self.summaryRepository = summaryRepository
+        self.historyRepository = historyRepository
+        self.locationAccess = locationAccess
+        self.directoryLister = directoryLister
+        self.folderSizer = folderSizer
+        self.metadataReader = metadataReader
+        self.cleanupEngine = cleanupEngine
+        self.fileActions = fileActions
         self.folderPicker = folderPicker
     }
 
     var scanLocationUseCase: ScanLocationUseCase {
-        ScanLocationUseCase(scanner: scanner, locations: locationRepository, summaries: summaryRepository)
+        ScanLocationUseCase(scanner: scanner, access: locationAccess, summaries: summaryRepository)
     }
 
     /// Production wiring. Data lives in Application Support, which resolves to the app's
     /// sandbox container (`~/Library/Containers/com.kabindra.MacCare/Data/Library/Application Support/MacCare`).
     static func live() -> DependencyContainer {
         let storageDirectory = URL.applicationSupportDirectory.appending(path: "MacCare", directoryHint: .isDirectory)
+        let locations = BookmarkScanLocationRepository(storeURL: storageDirectory.appending(path: "scan-locations.json"))
+        let history = FileCleanupHistoryRepository(storeURL: storageDirectory.appending(path: "cleanup-history.json"))
+        let access = LocationAccessRegistry(repository: locations)
         return DependencyContainer(
             scanner: FileSystemScanner(),
             volumeInfo: VolumeInfoService(),
-            locationRepository: BookmarkScanLocationRepository(
-                storeURL: storageDirectory.appending(path: "scan-locations.json")
-            ),
-            summaryRepository: FileScanSummaryRepository(
-                storeURL: storageDirectory.appending(path: "scan-summaries.json")
-            ),
+            locationRepository: locations,
+            summaryRepository: FileScanSummaryRepository(storeURL: storageDirectory.appending(path: "scan-summaries.json")),
+            historyRepository: history,
+            locationAccess: access,
+            directoryLister: FileSystemBrowser(),
+            folderSizer: FolderSizeCalculator(),
+            metadataReader: FileMetadataService(),
+            cleanupEngine: SafeCleanupEngine(trash: SystemTrash(), policy: PathSafetyPolicy(), history: history, access: access),
+            fileActions: WorkspaceFileActions(),
             folderPicker: OpenPanelFolderPicker()
         )
     }

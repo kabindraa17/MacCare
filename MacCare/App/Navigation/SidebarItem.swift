@@ -74,8 +74,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
     /// The development phase in which this module is built, or `nil` if it's available now.
     var plannedPhase: Int? {
         switch self {
-        case .dashboard, .storageAnalyzer, .settings: nil
-        case .fileBrowser: 2
+        case .dashboard, .storageAnalyzer, .fileBrowser, .settings: nil
         case .largeOldFiles: 3
         case .smartJunk, .duplicates, .developerCleanup: 4
         case .applications, .cleanupHistory, .diagnostics: 5

@@ -4,36 +4,73 @@ struct ScanResultView: View {
     let location: ScanLocation
     let result: ScanResult
     @Bindable var model: StorageAnalyzerViewModel
+    let operations: FileOperationsModel
     @State private var showingIssues = false
 
     var body: some View {
         let current = model.currentNode(in: result)
+        let children = model.sortedChildren(of: current)
+        let makeItem: (FileNode) -> SelectedItem = { model.selectedItem(for: $0, in: result) }
 
         VStack(spacing: 0) {
             ScanSummaryHeader(result: result) { showingIssues = true }
             Divider()
-            BreadcrumbBar(
-                crumbs: model.breadcrumbs(in: result),
-                onSelect: { model.navigate(toDepth: $0, in: result) },
-                onUp: { model.navigateUp(in: result) }
-            )
+            HStack(spacing: 8) {
+                BreadcrumbBar(
+                    crumbs: model.breadcrumbs(in: result),
+                    onSelect: { model.navigate(toDepth: $0, in: result) },
+                    onUp: { model.navigateUp(in: result) }
+                )
+                BulkSelectionMenu(candidates: children.map(makeItem), selection: operations.selection)
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                Button("Quick Look", systemImage: "eye") {
+                    operations.toggleQuickLook(highlightedURLs(in: children, makeItem: makeItem))
+                }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+                .keyboardShortcut("y", modifiers: .command)
+                .disabled(model.tableSelection.isEmpty)
+                .help("Quick Look the highlighted items (Space or ⌘Y)")
+                Button("Reveal in Finder", systemImage: "folder") {
+                    let urls = highlightedURLs(in: children, makeItem: makeItem)
+                    operations.revealInFinder(urls.isEmpty ? [model.currentFolderURL(in: result)] : urls)
+                }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+                .keyboardShortcut("r", modifiers: [.command, .shift])
+                .help("Reveal the highlighted items, or this folder, in Finder (⇧⌘R)")
+            }
+            .padding(.trailing, 16)
             Divider()
 
             if current.children.isEmpty {
                 emptyFolder(current)
             } else {
                 FileNodeTable(
-                    nodes: model.sortedChildren(of: current),
+                    nodes: children,
                     parentSize: current.allocatedSize,
                     sortOrder: $model.sortOrder,
-                    selection: $model.tableSelection,
-                    onOpen: { model.open($0, in: result) }
+                    highlighted: $model.tableSelection,
+                    operations: operations,
+                    item: makeItem,
+                    onOpenFolder: { model.open($0, in: result) }
                 )
             }
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !operations.selection.isEmpty {
+                SelectionBar(selection: operations.selection) { operations.reviewSelectionForTrash() }
+            }
+        }
+        .fileOperations(operations)
         .sheet(isPresented: $showingIssues) {
             ScanIssuesSheet(result: result)
         }
+    }
+
+    private func highlightedURLs(in children: [FileNode], makeItem: (FileNode) -> SelectedItem) -> [URL] {
+        children.filter { model.tableSelection.contains($0.id) }.map { makeItem($0).url }
     }
 
     @ViewBuilder

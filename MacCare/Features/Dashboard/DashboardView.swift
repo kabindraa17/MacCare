@@ -24,7 +24,7 @@ struct DashboardView: View {
                     )
                     CategoryBreakdownCard(summary: summary)
                     LargestItemsCard(summary: summary)
-                    CleanupInsightsCard(summary: summary) { appState.selection = $0 }
+                    CleanupInsightsCard(summary: summary, activity: appState.dashboard.cleanupActivity) { appState.selection = $0 }
                 }
             }
             .padding(20)

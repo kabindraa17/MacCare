@@ -20,3 +20,50 @@ protocol VolumeInfoProviding: Sendable {
 protocol FolderPicking {
     func pickFolders(prompt: String, message: String, startingAt directory: URL?) async -> [URL]
 }
+
+/// Keeps sandbox access open for scan locations while the app runs, so Quick Look, Open and
+/// Move to Trash keep working after a scan finishes.
+protocol LocationAccessProviding: Sendable {
+    /// The location's folder URL, with security-scoped access started if needed.
+    func rootURL(for location: ScanLocation) async throws -> URL
+    /// Root URLs of every location with access open right now.
+    func activeRoots() async -> [URL]
+    func revokeAccess(to locationID: UUID) async
+}
+
+/// Lists one directory without descending into it.
+protocol DirectoryListing: Sendable {
+    func list(_ directory: URL, includeHidden: Bool) async throws -> DirectoryContents
+}
+
+/// Measures the total size of a folder's contents. Must honor task cancellation.
+protocol FolderSizing: Sendable {
+    func size(of directory: URL) async throws -> FolderSize
+}
+
+/// Reads detailed metadata for the inspector.
+protocol FileMetadataReading: Sendable {
+    func metadata(for url: URL) throws -> FileMetadata
+}
+
+/// Moves a single item to the Trash. Isolated behind a protocol so tests never touch the real Trash.
+protocol TrashOperation: Sendable {
+    /// Returns the item's new location in the Trash, if macOS reports it.
+    func moveToTrash(_ url: URL) throws -> URL?
+}
+
+/// Runs a confirmed cleanup plan: validates each item again and moves it to the Trash.
+protocol FileCleaning: Sendable {
+    func execute(_ plan: CleanupPlan, progress: @escaping @Sendable (CleanupProgress) -> Void) async -> CleanupReport
+}
+
+/// Finder and system integration for files.
+@MainActor
+protocol FileActionsPerforming {
+    /// Opens with the default app. Returns false if macOS couldn't open it.
+    func open(_ url: URL) -> Bool
+    func revealInFinder(_ urls: [URL])
+    /// Opens the enclosing folder in Finder. Returns false on failure.
+    func openContainingFolder(_ url: URL) -> Bool
+    func copyPaths(_ urls: [URL])
+}

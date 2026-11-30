@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import os
 
 @Observable
 @MainActor
@@ -17,11 +18,41 @@ final class DashboardViewModel {
         var id: FileCategory { category }
     }
 
-    private(set) var volume: VolumeState = .loading
-    private let volumeInfo: any VolumeInfoProviding
+    /// Items MacCare moved to the Trash in the last 30 days.
+    struct CleanupActivity: Equatable {
+        let itemCount: Int
+        let bytes: Int64
+        let lastDate: Date?
+    }
 
-    init(volumeInfo: any VolumeInfoProviding) {
+    private(set) var volume: VolumeState = .loading
+    private(set) var cleanupActivity: CleanupActivity?
+    private let volumeInfo: any VolumeInfoProviding
+    private let history: any CleanupHistoryRepository
+
+    init(volumeInfo: any VolumeInfoProviding, history: any CleanupHistoryRepository) {
         self.volumeInfo = volumeInfo
+        self.history = history
+    }
+
+    func loadCleanupActivity(now: Date = Date()) async {
+        do {
+            let records = try await history.loadAll()
+            cleanupActivity = Self.activity(from: records, now: now)
+        } catch {
+            Logger.persistence.error("Loading cleanup history failed: \(error.localizedDescription, privacy: .public)")
+            cleanupActivity = nil
+        }
+    }
+
+    static func activity(from records: [CleanupRecord], now: Date) -> CleanupActivity {
+        let cutoff = now.addingTimeInterval(-30 * 86_400)
+        let recent = records.filter { $0.status == .trashed && $0.date >= cutoff }
+        return CleanupActivity(
+            itemCount: recent.count,
+            bytes: recent.reduce(0) { $0 + $1.allocatedSize },
+            lastDate: recent.map(\.date).max()
+        )
     }
 
     func refresh() {

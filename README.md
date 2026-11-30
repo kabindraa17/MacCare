@@ -13,7 +13,7 @@ Under active development, in phases.
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 1. Foundation | Architecture, dashboard, folder access, scanner, progress and cancellation | Done |
-| 2. File Management | File browser, selection, Quick Look, Finder integration, Move to Trash | Planned |
+| 2. File Management | File browser, selection, Quick Look, Finder integration, Move to Trash | Done |
 | 3. Storage Analysis | Large and old files, folder size visualization | Planned |
 | 4. Advanced Cleanup | Duplicates (SHA-256), junk cleaner, developer cleanup | Planned |
 | 5. Management and Diagnostics | Applications, cleanup history, diagnostics, settings | Planned |
@@ -57,5 +57,9 @@ MacCare/
 ```
 
 - Filesystem scanning runs in a background actor and can be cancelled.
+- Every Move to Trash goes through one cleanup engine. It applies hard safety rules (system paths,
+  essential folders, scan-location roots, anything outside granted folders) and re-checks that each
+  item hasn't changed since it was selected. It uses `FileManager.trashItem` only, never permanent
+  deletion, and records every outcome in a local history.
 - Services are behind protocols so tests can replace them with fakes.
 - Tests use Swift Testing and run only against temporary folders, never real user data.

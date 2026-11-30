@@ -2,17 +2,6 @@ import Foundation
 import Testing
 @testable import MacCare
 
-/// Location repository that hands out a fixed temporary folder.
-private actor FixedLocationRepository: ScanLocationRepository {
-    let url: URL
-    init(url: URL) { self.url = url }
-
-    func loadLocations() -> [ScanLocation] { [] }
-    func addLocation(for url: URL) -> ScanLocation { fatalError("unused") }
-    func removeLocation(id: UUID) {}
-    func beginAccess(to location: ScanLocation) -> SecurityScopedAccess { SecurityScopedAccess(url: url) }
-}
-
 private actor InMemorySummaryRepository: ScanSummaryRepository {
     private(set) var saved: [ScanSummary] = []
     func loadRecent() -> [ScanSummary] { saved }
@@ -43,7 +32,7 @@ struct ScanSessionModelTests {
         let summaries = InMemorySummaryRepository()
         let useCase = ScanLocationUseCase(
             scanner: FileSystemScanner(),
-            locations: FixedLocationRepository(url: tmp.url),
+            access: FixedLocationAccess(root: tmp.url),
             summaries: summaries
         )
         let model = ScanSessionModel(useCase: useCase, summaries: summaries, errors: ErrorCenter())
@@ -69,7 +58,7 @@ struct ScanSessionModelTests {
         let summaries = InMemorySummaryRepository()
         let useCase = ScanLocationUseCase(
             scanner: BlockingScanner(),
-            locations: FixedLocationRepository(url: tmp.url),
+            access: FixedLocationAccess(root: tmp.url),
             summaries: summaries
         )
         let model = ScanSessionModel(useCase: useCase, summaries: summaries, errors: ErrorCenter())
@@ -92,7 +81,7 @@ struct ScanSessionModelTests {
         let summaries = InMemorySummaryRepository()
         let useCase = ScanLocationUseCase(
             scanner: FileSystemScanner(),
-            locations: FixedLocationRepository(url: tmp.path("missing")),
+            access: FixedLocationAccess(root: tmp.path("missing")),
             summaries: summaries
         )
         let model = ScanSessionModel(useCase: useCase, summaries: summaries, errors: ErrorCenter())
