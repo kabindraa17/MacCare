@@ -17,6 +17,10 @@ final class DependencyContainer {
     let folderPicker: any FolderPicking
     let duplicateFinder: any DuplicateFinding
     let runningApplications: any RunningApplicationsProviding
+    let preferencesRepository: any PreferencesRepository
+    let trashRestorer: any TrashRestoring
+    let applicationInventory: any ApplicationInventorying
+    let applicationLookup: any ApplicationLookup
     /// The user's home folder, where cleanup rules look for caches, logs and developer files.
     let homeDirectory: URL
 
@@ -35,6 +39,10 @@ final class DependencyContainer {
         folderPicker: any FolderPicking,
         duplicateFinder: any DuplicateFinding = DuplicateFinder(),
         runningApplications: any RunningApplicationsProviding = WorkspaceRunningApplications(),
+        preferencesRepository: any PreferencesRepository = InMemoryPreferencesRepository(),
+        trashRestorer: any TrashRestoring = TrashRestorer(),
+        applicationInventory: any ApplicationInventorying = ApplicationInventory(),
+        applicationLookup: any ApplicationLookup = WorkspaceApplicationLookup(),
         homeDirectory: URL = SystemPaths.realHomeDirectory
     ) {
         self.scanner = scanner
@@ -51,6 +59,10 @@ final class DependencyContainer {
         self.folderPicker = folderPicker
         self.duplicateFinder = duplicateFinder
         self.runningApplications = runningApplications
+        self.preferencesRepository = preferencesRepository
+        self.trashRestorer = trashRestorer
+        self.applicationInventory = applicationInventory
+        self.applicationLookup = applicationLookup
         self.homeDirectory = homeDirectory
     }
 
@@ -65,6 +77,7 @@ final class DependencyContainer {
         let locations = BookmarkScanLocationRepository(storeURL: storageDirectory.appending(path: "scan-locations.json"))
         let history = FileCleanupHistoryRepository(storeURL: storageDirectory.appending(path: "cleanup-history.json"))
         let access = LocationAccessRegistry(repository: locations)
+        let preferences = FilePreferencesRepository(storeURL: storageDirectory.appending(path: "preferences.json"))
         return DependencyContainer(
             scanner: FileSystemScanner(),
             volumeInfo: VolumeInfoService(),
@@ -75,9 +88,12 @@ final class DependencyContainer {
             directoryLister: FileSystemBrowser(),
             folderSizer: FolderSizeCalculator(),
             metadataReader: FileMetadataService(),
-            cleanupEngine: SafeCleanupEngine(trash: SystemTrash(), policy: PathSafetyPolicy(), history: history, access: access),
+            cleanupEngine: SafeCleanupEngine(
+                trash: SystemTrash(), policy: PathSafetyPolicy(), history: history, access: access, protectedFolders: preferences
+            ),
             fileActions: WorkspaceFileActions(),
-            folderPicker: OpenPanelFolderPicker()
+            folderPicker: OpenPanelFolderPicker(),
+            preferencesRepository: preferences
         )
     }
 }

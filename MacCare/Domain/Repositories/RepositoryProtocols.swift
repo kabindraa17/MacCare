@@ -15,6 +15,25 @@ protocol ScanLocationRepository: Sendable {
 protocol CleanupHistoryRepository: Sendable {
     func loadAll() async throws -> [CleanupRecord]
     func append(_ records: [CleanupRecord]) async throws
+    /// Notes that these trashed items were put back where they came from.
+    func markRestored(_ ids: Set<UUID>, on date: Date) async throws
+    /// Forgets records made before `date`. Returns how many were removed. Only records are removed.
+    @discardableResult
+    func removeRecords(before date: Date) async throws -> Int
+    /// Forgets every record. Items in the Trash aren't affected.
+    func removeAll() async throws
+}
+
+/// Stores the user's settings.
+protocol PreferencesRepository: Sendable {
+    func load() async throws -> UserPreferences
+    func save(_ preferences: UserPreferences) async throws
+}
+
+/// Folders the user protected in Settings. The cleanup engine reads them before every cleanup, so
+/// a protected folder is never moved to the Trash, whichever feature selected it.
+protocol ProtectedFoldersProviding: Sendable {
+    func protectedFolders() async -> [String]
 }
 
 /// Stores compact summaries of completed scans, newest first.

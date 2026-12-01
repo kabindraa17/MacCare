@@ -16,7 +16,7 @@ Under active development, in phases.
 | 2. File Management | File browser, selection, Quick Look, Finder integration, Move to Trash | Done |
 | 3. Storage Analysis | Large and old files, folder size visualization | Done |
 | 4. Advanced Cleanup | Duplicates (SHA-256), junk cleaner, developer cleanup | Done |
-| 5. Management and Diagnostics | Applications, cleanup history, diagnostics, settings | Planned |
+| 5. Management and Diagnostics | Applications, cleanup history, diagnostics, settings | Done |
 | 6. Polish | Performance, accessibility, error handling | Planned |
 
 ## Requirements
@@ -40,7 +40,9 @@ xcodebuild -project MacCare.xcodeproj -scheme MacCare -destination 'platform=mac
 
 MacCare runs in the **App Sandbox**, so it can only read folders you choose with the folder picker. It remembers those folders with security-scoped bookmarks, and you can remove them any time in Settings.
 
-**Full Disk Access** is optional. Without it, macOS-protected data (such as Mail, Messages, Safari and other apps' containers) is reported as unreadable rather than estimated.
+**Full Disk Access** is optional. Without it, macOS-protected data (such as Mail, Messages, Safari and other apps' containers) is reported as unreadable rather than estimated, and MacCare can't look inside the Trash, so Cleanup History shows "Can't check" and Put Back may need Finder.
+
+**Applications** needs two folders: the Applications folder, to move apps to the Trash, and your Home folder, to find the files apps keep in Library. The module explains which is missing and offers to add it.
 
 ## Architecture
 
@@ -81,5 +83,25 @@ MacCare/
   essential folders, scan-location roots, anything outside granted folders) and re-checks that each
   item hasn't changed since it was selected. It uses `FileManager.trashItem` only, never permanent
   deletion, and records every outcome in a local history.
+- Folders protected in Settings are a hard rule in the cleanup engine, alongside the system rules:
+  a protected folder, anything inside it, and any folder containing it are never moved, whichever
+  feature selected them. The engine reads them before every cleanup.
+- Cleanup History records every outcome, including skips and failures, and checks where each trashed
+  item is now. Put Back moves an item from the Trash to where it was only if nothing is there now,
+  its folder still exists, the original location passes the same safety rules, and the item in the
+  Trash is the one MacCare moved (matched by file system identifier). It never replaces anything.
+  Retention in Settings removes old records only, never items.
+- Applications lists apps from `/Applications` and `~/Applications`, finds each app's files in
+  Library by bundle identifier (and, rated less certain, by name), and uninstalls through the same
+  review and cleanup engine. Apps that come with macOS and running apps can't be removed. Items
+  that may hold your data, such as Application Support and containers, start unchecked. Leftovers
+  are Library files named after bundle identifiers that Launch Services can't find on this Mac;
+  ones sharing a developer with an installed app are rated Caution.
+- System Diagnostics rates startup-disk free space (counting purgeable space macOS can free), and
+  from the latest scan lists broken symbolic links (checked on disk; links MacCare can't follow are
+  counted, not reported as broken), unfinished downloads, unreadable items, and how much the Trash
+  holds. Package contents, the Trash and app containers are never listed.
+- Settings are stored as JSON and decoded leniently, so adding a setting never invalidates an older
+  file. Scan settings (hidden files, exclusions, large-file size) apply to the next scan.
 - Services are behind protocols so tests can replace them with fakes.
 - Tests use Swift Testing and run only against temporary folders, never real user data.

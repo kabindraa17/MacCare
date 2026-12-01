@@ -10,7 +10,7 @@ struct DashboardView: View {
 
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                DiskOverviewCard(state: appState.dashboard.volume)
+                DiskOverviewCard(state: appState.dashboard.volume) { appState.selection = .diagnostics }
 
                 LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
                     LastScanCard(

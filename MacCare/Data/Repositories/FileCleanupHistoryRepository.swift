@@ -1,7 +1,8 @@
 import Foundation
 
-/// Keeps cleanup records in a JSON file, newest first. Retention settings arrive in Phase 5.
-/// Until then, the oldest records are dropped past `maxStored`.
+/// Keeps cleanup records in a JSON file, newest first. Records older than the retention period
+/// chosen in Settings are removed by `removeRecords(before:)`. Past `maxStored`, the oldest records
+/// are dropped as well.
 actor FileCleanupHistoryRepository: CleanupHistoryRepository {
     private let store: JSONFileStore<[CleanupRecord]>
     private let maxStored: Int
@@ -26,7 +27,35 @@ actor FileCleanupHistoryRepository: CleanupHistoryRepository {
         if all.count > maxStored {
             all.removeLast(all.count - maxStored)
         }
-        try store.save(all)
-        cache = all
+        try write(all)
+    }
+
+    func markRestored(_ ids: Set<UUID>, on date: Date) throws {
+        guard !ids.isEmpty else { return }
+        var all = try loadAll()
+        var changed = false
+        for index in all.indices where ids.contains(all[index].id) && all[index].restoredDate == nil {
+            all[index].restoredDate = date
+            changed = true
+        }
+        if changed { try write(all) }
+    }
+
+    @discardableResult
+    func removeRecords(before date: Date) throws -> Int {
+        let all = try loadAll()
+        let kept = all.filter { $0.date >= date }
+        let removed = all.count - kept.count
+        if removed > 0 { try write(kept) }
+        return removed
+    }
+
+    func removeAll() throws {
+        try write([])
+    }
+
+    private func write(_ records: [CleanupRecord]) throws {
+        try store.save(records)
+        cache = records
     }
 }

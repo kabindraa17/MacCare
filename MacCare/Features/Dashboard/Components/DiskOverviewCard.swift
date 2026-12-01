@@ -3,6 +3,8 @@ import SwiftUI
 /// Actual disk usage as reported by macOS. Kept separate from scan-based figures.
 struct DiskOverviewCard: View {
     let state: DashboardViewModel.VolumeState
+    /// Opens System Diagnostics. Offered when storage is running low.
+    var onShowDiagnostics: (() -> Void)?
 
     var body: some View {
         Card(title: "Startup Disk", systemImage: "internaldrive") {
@@ -41,6 +43,27 @@ struct DiskOverviewCard: View {
             }
 
             SegmentedCapacityBar(segments: segments, total: info.totalCapacity)
+
+            let health = StorageHealth.evaluate(info)
+            if health.level >= .warning {
+                HStack(alignment: .top, spacing: 8) {
+                    HealthIcon(level: health.level)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(health.title)
+                            .fontWeight(.medium)
+                        Text(health.message)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer()
+                    if let onShowDiagnostics {
+                        Button("View Diagnostics", action: onShowDiagnostics)
+                    }
+                }
+                .padding(10)
+                .background((health.level == .critical ? Color.red : Color.orange).opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+            }
 
             HStack(spacing: 24) {
                 legendItem("Used", info.usedCapacity - purgeable, color: .accentColor)

@@ -84,3 +84,9 @@ protocol RunningApplicationsProviding {
     /// Names of running apps, keyed by bundle identifier.
     func runningApplications() -> [String: String]
 }
+
+/// Asks macOS whether an app is installed anywhere on this Mac.
+@MainActor
+protocol ApplicationLookup {
+    func isInstalled(bundleIdentifier: String) -> Bool
+}

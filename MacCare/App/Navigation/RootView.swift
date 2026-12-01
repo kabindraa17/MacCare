@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct RootView: View {
@@ -24,6 +25,13 @@ struct RootView: View {
             Text(error.message)
         }
         .task { await appState.bootstrap() }
+        .onChange(of: appState.settings.preferences.appearance, initial: true) { _, appearance in
+            NSApplication.shared.appearance = switch appearance {
+            case .system: nil
+            case .light: NSAppearance(named: .aqua)
+            case .dark: NSAppearance(named: .darkAqua)
+            }
+        }
     }
 
     @ViewBuilder
@@ -43,10 +51,14 @@ struct RootView: View {
             RuleCleanupView(module: .junk)
         case .developerCleanup:
             RuleCleanupView(module: .developer)
+        case .applications:
+            ApplicationsView()
+        case .cleanupHistory:
+            CleanupHistoryView()
+        case .diagnostics:
+            DiagnosticsView()
         case .settings:
             SettingsView()
-        default:
-            PlannedFeatureView(item: item)
         }
     }
 }
@@ -79,6 +91,5 @@ private struct SidebarView: View {
                     .accessibilityLabel("Scanning")
             }
         }
-        .foregroundStyle(item.plannedPhase == nil ? .primary : .secondary)
     }
 }

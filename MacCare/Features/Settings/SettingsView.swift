@@ -3,8 +3,12 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(AppState.self) private var appState
     @AppStorage(DoubleClickAction.storageKey) private var doubleClickAction: DoubleClickAction = .quickLook
+    @State private var isConfirmingClearHistory = false
+    @State private var isConfirmingReset = false
 
     var body: some View {
+        let settings = appState.settings
+        let preferences = settings.preferences
         let locations = appState.locations.locations
 
         Form {
@@ -14,7 +18,7 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
                 }
                 ForEach(locations) { location in
-                    LocationRow(location: location) {
+                    FolderRow(path: location.path, name: location.displayName, systemImage: "folder.fill", removeHelp: "Remove MacCare's access to this folder") {
                         Task { await appState.locations.remove(location) }
                     }
                 }
@@ -24,8 +28,51 @@ struct SettingsView: View {
             } header: {
                 Text("Scan Locations")
             } footer: {
-                Text("MacCare can only read folders listed here. Removing a folder only removes MacCare's saved access. The folder itself isn't touched.")
-                    .foregroundStyle(.secondary)
+                footer("MacCare can only read folders listed here. Removing a folder only removes MacCare's saved access. The folder itself isn't touched.")
+            }
+
+            Section("Appearance") {
+                Picker("Appearance", selection: binding(\.appearance)) {
+                    ForEach(AppearancePreference.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+            }
+
+            Section {
+                Toggle("Include hidden files", isOn: binding(\.includeHiddenFiles))
+                ForEach(preferences.excludedFolders, id: \.self) { path in
+                    FolderRow(path: path, name: (path as NSString).lastPathComponent, systemImage: "eye.slash", removeHelp: "Scan this folder again") {
+                        settings.removeExcludedFolder(path)
+                    }
+                }
+                Button("Exclude Folder…") {
+                    Task {
+                        let urls = await appState.locations.chooseFolders(
+                            prompt: "Exclude",
+                            message: "Choose folders scans should skip. Their contents won't be measured or listed anywhere in MacCare."
+                        )
+                        settings.addExcludedFolders(urls)
+                    }
+                }
+            } header: {
+                Text("Scanning")
+            } footer: {
+                footer("Hidden files are included by default so totals match real disk usage. Excluded folders are skipped entirely, so they don't count toward sizes. Changes apply to the next scan.")
+            }
+
+            Section {
+                Picker("Large files are at least", selection: binding(\.largeFileSize)) {
+                    ForEach(UserPreferences.largeFileSizeChoices, id: \.self) { Text($0.formattedBytes).tag($0) }
+                }
+                Picker("Old files haven't changed for", selection: binding(\.oldFileDays)) {
+                    ForEach(UserPreferences.oldFileDayChoices, id: \.self) { days in
+                        Text(days.map(Self.ageTitle) ?? "Any Time").tag(days)
+                    }
+                }
+            } header: {
+                Text("Large & Old Files")
+            } footer: {
+                footer("Large & Old Files starts with these filters, and the dashboard counts files at least this large. The dashboard figure updates after the next scan.")
             }
 
             Section {
@@ -35,8 +82,44 @@ struct SettingsView: View {
             } header: {
                 Text("Files")
             } footer: {
-                Text("Double-clicking a folder always opens it in MacCare. Quick Look previews without launching other apps. Press Space to preview the highlighted items at any time.")
-                    .foregroundStyle(.secondary)
+                footer("Double-clicking a folder always opens it in MacCare. Quick Look previews without launching other apps. Press Space to preview the highlighted items at any time.")
+            }
+
+            Section {
+                if preferences.protectedFolders.isEmpty {
+                    Text("No protected folders.")
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(preferences.protectedFolders, id: \.self) { path in
+                    FolderRow(path: path, name: (path as NSString).lastPathComponent, systemImage: "lock.fill", removeHelp: "Stop protecting this folder") {
+                        settings.removeProtectedFolder(path)
+                    }
+                }
+                Button("Protect Folder…") {
+                    Task {
+                        let urls = await appState.locations.chooseFolders(
+                            prompt: "Protect",
+                            message: "Choose folders MacCare must never move to the Trash. Everything inside them is protected too."
+                        )
+                        settings.addProtectedFolders(urls)
+                    }
+                }
+            } header: {
+                Text("Protected Folders")
+            } footer: {
+                footer("MacCare never moves a protected folder, anything inside it, or a folder that contains it to the Trash, whichever feature selected it. macOS system folders and essential folders such as Documents and Library are always protected.")
+            }
+
+            Section {
+                Picker("Keep history for", selection: binding(\.historyRetention)) {
+                    ForEach(HistoryRetention.allCases) { Text($0.title).tag($0) }
+                }
+                Button("Clear History…") { isConfirmingClearHistory = true }
+                    .disabled(appState.history.isLoaded && appState.history.records.isEmpty)
+            } header: {
+                Text("Cleanup History")
+            } footer: {
+                footer("Older records are removed automatically. Removing records never affects the items themselves, which stay in the Trash until you empty it.")
             }
 
             Section("Privacy & Permissions") {
@@ -44,7 +127,7 @@ struct SettingsView: View {
                 LabeledContent("Network access", value: "None. All analysis happens on this Mac.")
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Full Disk Access (optional)")
-                    Text("macOS protects some data inside your Library folder, such as Mail, Messages, Safari and other apps' containers. Without Full Disk Access, MacCare lists those items as unreadable and doesn't guess their size.")
+                    Text("macOS protects some data inside your Library folder, such as Mail, Messages, Safari and other apps' containers, and the Trash. Without Full Disk Access, MacCare lists those items as unreadable and doesn't guess their size, and it can't check what's still in the Trash.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -52,39 +135,86 @@ struct SettingsView: View {
             }
 
             Section {
-                Text("Appearance, size and age thresholds, exclusions, protected folders and history retention arrive in Phase 5.")
-                    .foregroundStyle(.secondary)
+                Button("Restore Default Settings…") { isConfirmingReset = true }
+            } footer: {
+                footer("Restores every setting on this page except your scan locations and the history itself.")
             }
         }
         .formStyle(.grouped)
         .navigationTitle("Settings")
+        .confirmationDialog("Clear the Cleanup History?", isPresented: $isConfirmingClearHistory) {
+            Button("Clear History", role: .destructive) {
+                Task { await appState.history.clearHistory() }
+            }
+        } message: {
+            Text("MacCare forgets every record. Items in the Trash stay there, and you can still restore them in Finder.")
+        }
+        .confirmationDialog("Restore Default Settings?", isPresented: $isConfirmingReset) {
+            Button("Restore Defaults", role: .destructive) {
+                settings.resetToDefaults()
+                doubleClickAction = .quickLook
+            }
+        } message: {
+            Text("Excluded and protected folders are removed from the lists, and every other setting returns to its default.")
+        }
+        .task {
+            if !appState.history.isLoaded { await appState.history.load() }
+        }
+    }
+
+    private func binding<Value>(_ keyPath: WritableKeyPath<UserPreferences, Value>) -> Binding<Value> {
+        let settings = appState.settings
+        return Binding(
+            get: { settings.preferences[keyPath: keyPath] },
+            set: { value in settings.update { $0[keyPath: keyPath] = value } }
+        )
+    }
+
+    private func footer(_ text: String) -> some View {
+        Text(text)
+            .foregroundStyle(.secondary)
+    }
+
+    private static func ageTitle(_ days: Int) -> String {
+        switch days {
+        case 30: "1 Month"
+        case 90: "3 Months"
+        case 180: "6 Months"
+        case 365: "1 Year"
+        case 730: "2 Years"
+        default: "\(days) Days"
+        }
     }
 }
 
-private struct LocationRow: View {
-    let location: ScanLocation
+private struct FolderRow: View {
+    let path: String
+    let name: String
+    let systemImage: String
+    let removeHelp: String
     let onRemove: () -> Void
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "folder.fill")
+            Image(systemName: systemImage)
                 .foregroundStyle(Color.accentColor)
+                .frame(width: 18)
             VStack(alignment: .leading, spacing: 2) {
-                Text(location.displayName)
-                Text(location.path)
+                Text(name)
+                Text(path)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
-                    .help(location.path)
+                    .help(path)
             }
             Spacer()
             Button(role: .destructive, action: onRemove) {
                 Image(systemName: "minus.circle")
             }
             .buttonStyle(.borderless)
-            .help("Remove MacCare's access to this folder")
-            .accessibilityLabel("Remove \(location.displayName)")
+            .help(removeHelp)
+            .accessibilityLabel("Remove \(name)")
         }
     }
 }

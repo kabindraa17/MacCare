@@ -209,6 +209,15 @@ final class FileBrowserViewModel {
         tableSelection.subtract(removed)
     }
 
+    /// Lists the folder again if an item was put back into it.
+    func itemsWereRestored(_ paths: [String]) {
+        guard let currentURL else { return }
+        let folder = PathNormalizer.normalizedPath(currentURL)
+        if paths.contains(where: { PathNormalizer.normalizedPath(URL(filePath: $0).deletingLastPathComponent()) == folder }) {
+            reload()
+        }
+    }
+
     private func cancelWork() {
         loadTask?.cancel()
         sizeTask?.cancel()

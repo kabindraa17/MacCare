@@ -71,30 +71,11 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
-    /// The development phase in which this module is built, or `nil` if it's available now.
-    var plannedPhase: Int? {
-        switch self {
-        case .dashboard, .storageAnalyzer, .fileBrowser, .largeOldFiles, .settings,
-             .smartJunk, .duplicates, .developerCleanup: nil
-        case .applications, .cleanupHistory, .diagnostics: 5
-        }
-    }
-
     /// Modules that show results from the latest scan, so they show scan progress too.
     var usesScanResults: Bool {
         switch self {
-        case .storageAnalyzer, .largeOldFiles, .smartJunk, .duplicates, .developerCleanup: true
+        case .storageAnalyzer, .largeOldFiles, .smartJunk, .duplicates, .developerCleanup, .diagnostics: true
         default: false
-        }
-    }
-
-    var plannedDescription: String {
-        switch self {
-        case .fileBrowser: "Browse folders with checkboxes, Quick Look, Reveal in Finder, and safe Move to Trash."
-        case .applications: "List installed apps, their support files and leftovers, and uninstall them with a preview first."
-        case .cleanupHistory: "Review every item MacCare moved to the Trash, and find it there to restore it."
-        case .diagnostics: "Check for broken symbolic links, unreadable files, incomplete downloads and low-storage conditions."
-        default: ""
         }
     }
 }

@@ -66,7 +66,7 @@ struct FileIdentityValidator: Sendable {
 ///
 /// For each item, in order:
 /// 1. Hard safety rules (`PathSafetyPolicy`): system paths, essential folders, scan-location roots,
-///    and anything outside the folders the user granted.
+///    folders the user protected in Settings, and anything outside the folders the user granted.
 /// 2. Identity validation: the item must still be what the user selected.
 /// 3. Required copies: for duplicates, another copy of the same content must still exist unchanged,
 ///    so the last copy of a file is never removed.
@@ -78,23 +78,27 @@ actor SafeCleanupEngine: FileCleaning {
     private let policy: PathSafetyPolicy
     private let history: any CleanupHistoryRepository
     private let access: any LocationAccessProviding
+    private let protectedFolders: any ProtectedFoldersProviding
 
     init(
         trash: any TrashOperation,
         validator: FileIdentityValidator = FileIdentityValidator(),
         policy: PathSafetyPolicy,
         history: any CleanupHistoryRepository,
-        access: any LocationAccessProviding
+        access: any LocationAccessProviding,
+        protectedFolders: any ProtectedFoldersProviding = NoProtectedFolders()
     ) {
         self.trash = trash
         self.validator = validator
         self.policy = policy
         self.history = history
         self.access = access
+        self.protectedFolders = protectedFolders
     }
 
     func execute(_ plan: CleanupPlan, progress: @escaping @Sendable (CleanupProgress) -> Void) async -> CleanupReport {
         let roots = await access.activeRoots()
+        let userProtected = await protectedFolders.protectedFolders()
         let total = plan.items.count
         var results: [CleanupItemResult] = []
         results.reserveCapacity(total)
@@ -105,7 +109,7 @@ actor SafeCleanupEngine: FileCleaning {
                 continue
             }
             progress(CleanupProgress(completed: index, total: total, currentName: item.name))
-            results.append(process(item, requiredCopies: plan.advice.requiredCopies[item.path], allowedRoots: roots))
+            results.append(process(item, requiredCopies: plan.advice.requiredCopies[item.path], allowedRoots: roots, userProtected: userProtected))
         }
         progress(CleanupProgress(completed: total, total: total, currentName: ""))
 
@@ -121,9 +125,9 @@ actor SafeCleanupEngine: FileCleaning {
         return CleanupReport(results: results, source: plan.source, historyWarning: historyWarning)
     }
 
-    private func process(_ item: SelectedItem, requiredCopies: [FileIdentity]?, allowedRoots: [URL]) -> CleanupItemResult {
+    private func process(_ item: SelectedItem, requiredCopies: [FileIdentity]?, allowedRoots: [URL], userProtected: [String]) -> CleanupItemResult {
         let url = item.url
-        if let violation = policy.violation(forItemAt: url, allowedRoots: allowedRoots) {
+        if let violation = policy.violation(forItemAt: url, allowedRoots: allowedRoots, userProtected: userProtected) {
             return CleanupItemResult(item: item, status: .skipped(violation))
         }
         switch validator.check(item.identity) {
@@ -143,11 +147,17 @@ actor SafeCleanupEngine: FileCleaning {
                 return CleanupItemResult(item: item, status: .skipped("No other copy could be confirmed. It may have been moved, changed or deleted, so MacCare kept this one."))
             }
         }
+        let fileIdentifier = (try? URL(filePath: item.path).resourceValues(forKeys: [.fileIdentifierKey]))?.fileIdentifier
         do {
             let trashURL = try trash.moveToTrash(url)
-            return CleanupItemResult(item: item, status: .trashed(trashURL))
+            return CleanupItemResult(item: item, status: .trashed(trashURL), fileIdentifier: fileIdentifier)
         } catch {
             return CleanupItemResult(item: item, status: .failed(error.localizedDescription))
         }
     }
+}
+
+/// For tests and previews: no folders are protected.
+struct NoProtectedFolders: ProtectedFoldersProviding {
+    func protectedFolders() -> [String] { [] }
 }
