@@ -20,6 +20,7 @@ Under active development, in phases.
 | 6. Polish | Performance, accessibility, error handling | Done |
 | 7. Smart Care | One-step cleanup, similar photos, more junk types, end-to-end UI tests | Done |
 | 8. Menu Bar and Monitoring | Menu bar, low-storage notifications, automatic scans, opening at login, Trash reminder | Done |
+| 9. Scan Comparison | What grew or shrank since the previous scan of a folder | In progress |
 
 ## Requirements
 
@@ -127,6 +128,15 @@ MacCare/
   mention them. Items that can't count again (gone, put back, or old and unchecked) aren't looked up
   again until MacCare reopens, and checks when MacCare comes to the front happen at most every 30
   seconds, so a long history stays cheap.
+- Each scan saves the size of every folder of 10 MB or more, up to four levels deep, and keeps the
+  last three of each scan location. The next scan of the same folder is compared with the previous
+  one: the Dashboard lists folders that grew or shrank by 100 MB or more, biggest first, and the
+  automatic-scan notification leads with the biggest growth. When one subfolder accounts for three
+  quarters of a change, the subfolder is shown instead, so the list points at where the space went.
+  Packages count as single items, and a change in the scan settings for hidden files or exclusions
+  is noted, since it changes what's counted. Clicking a change opens that folder in the Storage
+  Analyzer, or the nearest folder above it if it's gone. Full scan results aren't kept between
+  launches, so after MacCare reopens, changes open in Finder instead.
 - The Duplicate Finder groups files from the scan by size, rules out most of them by comparing a
   sample from the start and end of each file, then confirms the rest with a full SHA-256 of their
   contents. Hashing runs in parallel in the background and can be stopped. Files that changed since

@@ -32,6 +32,17 @@ struct DashboardView: View {
                     )
                     CategoryBreakdownCard(summary: summary)
                     LargestItemsCard(summary: summary)
+                    ScanChangesCard(
+                        summary: summary,
+                        comparison: appState.scan.latestComparison,
+                        canShowInAnalyzer: appState.scan.latestComparison.map(appState.canShowInAnalyzer) ?? false,
+                        onShowInAnalyzer: { change in
+                            if let comparison = appState.scan.latestComparison { appState.showInAnalyzer(change, of: comparison) }
+                        },
+                        onShowInFinder: { change in
+                            if let comparison = appState.scan.latestComparison { appState.showInFinder(change, of: comparison) }
+                        }
+                    )
                     CleanupInsightsCard(summary: summary, activity: appState.dashboard.cleanupActivity) { appState.selection = $0 }
                 }
             }

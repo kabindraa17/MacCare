@@ -195,8 +195,9 @@ struct AppNotification: Equatable, Sendable {
     }
 
     /// Reports an automatic scan that finished, with what Smart Care found in it.
-    static func automaticScanFinished(location: String, report: SmartCareReport?) -> AppNotification {
-        let body: String
+    /// Adds the biggest growth since the previous scan, when there was one.
+    static func automaticScanFinished(location: String, report: SmartCareReport?, comparison: ScanComparison? = nil) -> AppNotification {
+        var body: String
         if let report, report.recommendedBytes > 0 {
             body = "Smart Care found \(report.recommendedBytes.formattedBytes) that's safe to remove"
                 + (report.reviewBytes > 0 ? ", and \(report.reviewBytes.formattedBytes) more to review." : ".")
@@ -204,6 +205,9 @@ struct AppNotification: Equatable, Sendable {
             body = "Smart Care found \(report.reviewBytes.formattedBytes) you may want to review."
         } else {
             body = "Smart Care found nothing to clean up."
+        }
+        if let growth = comparison?.growthSentence() {
+            body = growth + " " + body
         }
         return AppNotification(
             identifier: "automaticScan",

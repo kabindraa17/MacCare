@@ -45,6 +45,7 @@ struct LastScanCard: View {
                         Button("Open Storage Analyzer", action: onOpenAnalyzer)
                         Button("Scan Again", action: onRescan)
                             .disabled(isScanning || !canRescan)
+                            .accessibilityIdentifier("dashboard.scanAgain")
                     }
                     .padding(.top, 4)
                 }

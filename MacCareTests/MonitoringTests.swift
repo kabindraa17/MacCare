@@ -315,27 +315,6 @@ struct MonitoringModelTests {
 
 // MARK: - Automatic scans in the app
 
-private actor FixedLocationRepository: ScanLocationRepository {
-    let locations: [ScanLocation]
-    init(_ locations: [ScanLocation]) { self.locations = locations }
-    func loadLocations() -> [ScanLocation] { locations }
-    func addLocation(for url: URL) -> ScanLocation { locations[0] }
-    func removeLocation(id: UUID) {}
-    func beginAccess(to location: ScanLocation) -> SecurityScopedAccess {
-        SecurityScopedAccess(url: URL(filePath: location.path, directoryHint: .isDirectory))
-    }
-}
-
-private actor MemorySummaryRepository: ScanSummaryRepository {
-    private var saved: [ScanSummary] = []
-    func loadRecent() -> [ScanSummary] { saved }
-    func save(_ summary: ScanSummary) { saved.insert(summary, at: 0) }
-}
-
-private struct NoFolderPicker: FolderPicking {
-    func pickFolders(prompt: String, message: String, startingAt directory: URL?) async -> [URL] { [] }
-}
-
 /// Scans nothing until cancelled, like a long scan you stop from the menu bar.
 private struct EndlessScanner: FileSystemScanning {
     func scan(root: URL, options: ScanOptions, progress: @escaping @Sendable (ScanProgress) -> Void) async throws -> ScanResult {
@@ -367,34 +346,8 @@ struct AutomaticScanFlowTests {
         preferences: UserPreferences = UserPreferences(),
         scanner: any FileSystemScanning = FileSystemScanner()
     ) async -> (AppState, SilentNotifier) {
-        let notifier = SilentNotifier()
-        let access = FixedLocationAccess(root: home.url)
-        let history = InMemoryHistory()
-        let preferencesRepository = InMemoryPreferencesRepository(preferences)
-        let container = DependencyContainer(
-            scanner: scanner,
-            volumeInfo: FixedVolumeInfo(info: volume(free: 200 * gigabyte)),
-            locationRepository: FixedLocationRepository([location]),
-            summaryRepository: MemorySummaryRepository(),
-            historyRepository: history,
-            locationAccess: access,
-            directoryLister: FileSystemBrowser(),
-            folderSizer: FolderSizeCalculator(),
-            metadataReader: FileMetadataService(),
-            cleanupEngine: SafeCleanupEngine(
-                trash: FakeTrash(trashDirectory: home.path(".Trash")), policy: PathSafetyPolicy(),
-                history: history, access: access, protectedFolders: preferencesRepository
-            ),
-            fileActions: RecordingFileActions(),
-            folderPicker: NoFolderPicker(),
-            runningApplications: FakeRunningApplications(),
-            preferencesRepository: preferencesRepository,
-            notifier: notifier,
-            homeDirectory: home.url
-        )
-        let app = AppState(container: container)
-        await app.settings.load()
-        return (app, notifier)
+        let app = await TestApp(home: home.url, locations: [location], preferences: preferences, scanner: scanner)
+        return (app.state, app.notifier)
     }
 
     @Test func reportsWhatSmartCareFound() async throws {
