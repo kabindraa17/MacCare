@@ -24,6 +24,20 @@ final class MonitoringUITests: MacCareUITestCase {
         XCTAssertTrue(app.switches["settings.notifyAfterAutomaticScan"].exists)
     }
 
+    func testRemovingTheScannedFolderAsksForAnother() {
+        open(.settings)
+        let frequency = waitFor(app.popUpButtons["settings.automaticScanFrequency"], timeout: 5)
+        frequency.click()
+        app.menuItems["Every Day"].click()
+        let folder = waitFor(app.popUpButtons["settings.automaticScanLocation"], timeout: 5)
+        XCTAssertEqual(folder.value as? String, Fixture.home)
+
+        app.buttons["Remove \(Fixture.home)"].click()
+
+        let chooses = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == 'Choose a Folder'"), object: folder)
+        XCTAssertEqual(XCTWaiter.wait(for: [chooses], timeout: 5), .completed, "Got “\(folder.value ?? "")” instead of Choose a Folder")
+    }
+
     // MARK: - Menu bar
 
     func testMenuBarShowsTheStartupDisk() {
@@ -55,6 +69,20 @@ final class MonitoringUITests: MacCareUITestCase {
 
         waitFor(app.windows[Sidebar.settings.title], timeout: 5, "Settings should open in a new main window")
         XCTAssertEqual(mainWindows.count, 1, "The menu bar should never open a second main window")
+    }
+
+    func testMenuBarShowsAHiddenAppsWindow() {
+        waitFor(app.windows[Sidebar.dashboard.title], timeout: 5)
+        app.typeKey("h", modifierFlags: .command)
+        waitForDisappearance(of: app.windows[Sidebar.dashboard.title], timeout: 5, "⌘H should hide MacCare")
+
+        openMenuBar()
+        menuBarButton("open").click()
+
+        waitFor(app.windows[Sidebar.dashboard.title], timeout: 5, "Open MacCare should bring the hidden window back")
+        // Give a second window time to appear, if one were opened.
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertEqual(mainWindows.count, 1, "Unhiding should never add a second main window")
     }
 
     func testMenuBarShowsTheLatestScan() {

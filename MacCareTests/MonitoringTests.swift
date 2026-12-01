@@ -27,8 +27,8 @@ private func readyConditions(_ location: ScanLocation) -> AutomaticScanCondition
 private final class AlertTracker {
     private var tracker = LowStorageAlertTracker()
 
-    func shouldAlert(level: HealthLevel, setting: LowStorageAlert, now: Date) -> Bool {
-        tracker.shouldAlert(level: level, setting: setting, now: now)
+    func shouldAlert(level: HealthLevel, setting: LowStorageAlert, canNotify: Bool = true, now: Date) -> Bool {
+        tracker.shouldAlert(level: level, setting: setting, canNotify: canNotify, now: now)
     }
 }
 
@@ -71,6 +71,20 @@ struct LowStorageAlertTests {
         #expect(tracker.shouldAlert(level: .warning, setting: .runningLow, now: start.addingTimeInterval(10_800)))
     }
 
+    @Test func anAlertThatCantBeShownIsntRecorded() {
+        let tracker = AlertTracker()
+        #expect(!tracker.shouldAlert(level: .warning, setting: .runningLow, canNotify: false, now: start))
+        #expect(tracker.shouldAlert(level: .warning, setting: .runningLow, now: start.addingTimeInterval(60)), "Sent once notifications are allowed")
+    }
+
+    @Test func survivesBeingSaved() throws {
+        var tracker = LowStorageAlertTracker()
+        let alerted = tracker.shouldAlert(level: .critical, setting: .runningLow, now: start)
+        #expect(alerted)
+        let decoded = try JSONDecoder().decode(LowStorageAlertTracker.self, from: JSONEncoder().encode(tracker))
+        #expect(decoded == tracker)
+    }
+
     @Test func respectsTheChosenLevel() {
         let tracker = AlertTracker()
         #expect(!tracker.shouldAlert(level: .warning, setting: .almostFull, now: start))
@@ -106,7 +120,23 @@ struct AutomaticScanTests {
         #expect(blocker { $0.isScanning = true } == .scanning)
         #expect(blocker { $0.isAppActive = true } == .appInUse)
         #expect(blocker { $0.hasCheckedItems = true } == .itemsChecked)
+        #expect(blocker { $0.lastSearchResults = start.addingTimeInterval(-3_600) } == .recentResults)
         #expect(blocker { $0.isBusy = true } == .busy)
+    }
+
+    @Test func aStoppedOrFailedScanWaitsAFullInterval() {
+        var conditions = readyConditions(location())
+        conditions.lastAttempt = start.addingTimeInterval(-600)
+        #expect(conditions.blocker(now: start) == .notDue(start.addingTimeInterval(86_400 - 600)))
+        #expect(conditions.blocker(now: start.addingTimeInterval(86_400)) == nil)
+    }
+
+    @Test func searchResultsHoldScansForADayOnly() {
+        var conditions = readyConditions(location())
+        conditions.lastSearchResults = start.addingTimeInterval(-23 * 3_600)
+        #expect(conditions.blocker(now: start) == .recentResults)
+        conditions.lastSearchResults = start.addingTimeInterval(-25 * 3_600)
+        #expect(conditions.blocker(now: start) == nil, "Old results never block scans for good")
     }
 
     @Test func aScanThatIsntDueNeverWaitsOnTheApp() {
@@ -173,9 +203,14 @@ struct MonitoringPreferencesTests {
 @Suite("MonitoringModel")
 @MainActor
 struct MonitoringModelTests {
-    private func makeModel(free: Int64, preferences: UserPreferences) -> (MonitoringModel, SilentNotifier) {
+    private func makeModel(
+        free: Int64, preferences: UserPreferences, alertStore: InMemoryLowStorageAlertStore = InMemoryLowStorageAlertStore()
+    ) -> (MonitoringModel, SilentNotifier) {
         let notifier = SilentNotifier()
-        let model = MonitoringModel(volumeInfo: FixedVolumeInfo(info: volume(free: free)), notifier: notifier, loginItem: InMemoryLoginItem())
+        let model = MonitoringModel(
+            volumeInfo: FixedVolumeInfo(info: volume(free: free)), notifier: notifier,
+            loginItem: InMemoryLoginItem(), alertStore: alertStore
+        )
         model.preferences = { preferences }
         return (model, notifier)
     }
@@ -190,6 +225,47 @@ struct MonitoringModelTests {
 
         #expect(model.health?.level == .warning)
         #expect(notifier.posted.map(\.identifier) == ["lowStorage"])
+    }
+
+    @Test func theFirstAlertWaitsForPermission() async {
+        var preferences = UserPreferences()
+        preferences.lowStorageAlert = .runningLow
+        let (model, notifier) = makeModel(free: 40 * gigabyte, preferences: preferences)
+        notifier.currentPermission = .notDetermined
+
+        await model.check(now: start)
+        #expect(notifier.posted.isEmpty)
+
+        // You click Allow.
+        notifier.currentPermission = .allowed
+        await model.check(now: start.addingTimeInterval(300))
+        #expect(notifier.posted.map(\.identifier) == ["lowStorage"])
+    }
+
+    @Test func relaunchingDoesntRepeatTheAlert() async {
+        var preferences = UserPreferences()
+        preferences.lowStorageAlert = .runningLow
+        let store = InMemoryLowStorageAlertStore()
+        let (first, firstNotifier) = makeModel(free: 40 * gigabyte, preferences: preferences, alertStore: store)
+        await first.check(now: start)
+        #expect(firstNotifier.posted.count == 1)
+
+        let (second, secondNotifier) = makeModel(free: 40 * gigabyte, preferences: preferences, alertStore: store)
+        await second.check(now: start.addingTimeInterval(7_200))
+        #expect(secondNotifier.posted.isEmpty, "The level was already reported before MacCare quit")
+    }
+
+    @Test func savesTheTrackerInUserDefaults() throws {
+        let suite = "MacCareTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = UserDefaultsLowStorageAlertStore(defaults: defaults)
+        #expect(store.load() == nil)
+
+        var tracker = LowStorageAlertTracker()
+        _ = tracker.shouldAlert(level: .warning, setting: .runningLow, now: start)
+        store.save(tracker)
+        #expect(UserDefaultsLowStorageAlertStore(defaults: defaults).load() == tracker)
     }
 
     @Test func staysQuietWhenAlertsAreOff() async {
@@ -378,5 +454,17 @@ struct AutomaticScanFlowTests {
             return
         }
         #expect(notifier.posted.isEmpty)
+
+        // The stopped scan isn't started again on the next check.
+        var preferences = UserPreferences()
+        preferences.automaticScanFrequency = .daily
+        preferences.automaticScanLocationID = location.id
+        await app.locations.load()
+        let conditions = app.automaticScanConditions(preferences)
+        #expect(conditions.lastAttempt != nil)
+        guard case .notDue = conditions.blocker(now: Date()) else {
+            Issue.record("A stopped scan should wait a full day, got \(String(describing: conditions.blocker(now: Date())))")
+            return
+        }
     }
 }

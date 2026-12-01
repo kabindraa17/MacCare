@@ -36,14 +36,22 @@ final class MonitoringModel {
     let notifier: any UserNotifying
     private let volumeInfo: any VolumeInfoProviding
     private let loginItem: any LoginItemManaging
-    @ObservationIgnored private var tracker = LowStorageAlertTracker()
+    private let alertStore: any LowStorageAlertStoring
+    @ObservationIgnored private var tracker: LowStorageAlertTracker
     @ObservationIgnored private var loopTask: Task<Void, Never>?
     @ObservationIgnored private var observers: [(NotificationCenter, any NSObjectProtocol)] = []
 
-    init(volumeInfo: any VolumeInfoProviding, notifier: any UserNotifying, loginItem: any LoginItemManaging) {
+    init(
+        volumeInfo: any VolumeInfoProviding,
+        notifier: any UserNotifying,
+        loginItem: any LoginItemManaging,
+        alertStore: any LowStorageAlertStoring = InMemoryLowStorageAlertStore()
+    ) {
         self.volumeInfo = volumeInfo
         self.notifier = notifier
         self.loginItem = loginItem
+        self.alertStore = alertStore
+        tracker = alertStore.load() ?? LowStorageAlertTracker()
         loginItemStatus = loginItem.status
     }
 
@@ -86,8 +94,16 @@ final class MonitoringModel {
     func check(now: Date = Date()) async {
         let preferences = preferences()
         refreshVolume(now: now)
-        if let health, tracker.shouldAlert(level: health.level, setting: preferences.lowStorageAlert, now: now) {
-            await notifier.post(.lowStorage(health, trash: trashReminder()))
+        if let health {
+            // Only record an alert that can be shown, so one sent while permission is still being
+            // asked for isn't lost.
+            let canNotify = await notifier.permission() == .allowed
+            let before = tracker
+            let shouldAlert = tracker.shouldAlert(level: health.level, setting: preferences.lowStorageAlert, canNotify: canNotify, now: now)
+            if tracker != before { alertStore.save(tracker) }
+            if shouldAlert {
+                await notifier.post(.lowStorage(health, trash: trashReminder()))
+            }
         }
 
         let conditions = scanConditions(preferences)

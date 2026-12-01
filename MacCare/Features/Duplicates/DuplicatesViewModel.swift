@@ -63,6 +63,13 @@ final class DuplicatesViewModel {
         }
     }
 
+    /// When the current search finished, if it found any duplicates. A new scan clears them, so
+    /// automatic scans wait a while after this.
+    var resultsDate: Date? {
+        if case .finished(let report) = phase, !report.groups.isEmpty { return report.generatedAt }
+        return nil
+    }
+
     /// The search options differ from the ones the current report used.
     func optionsChanged(since report: DuplicateReport) -> Bool {
         report.criteria != criteria

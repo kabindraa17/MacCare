@@ -33,8 +33,10 @@ enum LowStorageAlert: String, Codable, CaseIterable, Identifiable, Sendable {
 /// A notification is sent when the disk first reaches the chosen level, again if it gets worse,
 /// and once a day while it stays almost full. Once free space recovers above the chosen level,
 /// the next drop is reported again. Free space that hovers around a limit never sends more than
-/// one notification an hour.
-struct LowStorageAlertTracker: Equatable, Sendable {
+/// one notification an hour. It's saved between launches, so opening MacCare again never repeats
+/// an alert, and an alert is only recorded when notifications are allowed, so the first one is never
+/// lost while permission is still being asked for.
+struct LowStorageAlertTracker: Codable, Equatable, Sendable {
     /// How often to remind you while the disk stays almost full.
     static let criticalReminderInterval: TimeInterval = 86_400
     /// The least time between two notifications, whatever happens.
@@ -44,12 +46,14 @@ struct LowStorageAlertTracker: Equatable, Sendable {
     private(set) var reportedLevel: HealthLevel?
     private(set) var lastAlertDate: Date?
 
-    /// Records `level` and returns true when a notification should be sent now.
-    mutating func shouldAlert(level: HealthLevel, setting: LowStorageAlert, now: Date) -> Bool {
+    /// Records `level` and returns true when a notification should be sent now. When `canNotify`
+    /// is false nothing is recorded, so the alert is sent once notifications are allowed.
+    mutating func shouldAlert(level: HealthLevel, setting: LowStorageAlert, canNotify: Bool = true, now: Date) -> Bool {
         guard let threshold = setting.threshold, level >= threshold else {
             reportedLevel = nil
             return false
         }
+        guard canNotify else { return false }
         let sinceLast = lastAlertDate.map { now.timeIntervalSince($0) } ?? .infinity
         guard sinceLast >= Self.minimumInterval else { return false }
         let isWorse = reportedLevel.map { level > $0 } ?? true
@@ -95,7 +99,8 @@ enum AutomaticScanFrequency: String, Codable, CaseIterable, Identifiable, Sendab
 }
 
 /// Why an automatic scan that's due hasn't started. Automatic scans never interrupt you: a new
-/// scan clears every checkbox, so it waits until nothing is checked and MacCare isn't in front.
+/// scan clears every checkbox and every feature's results, so it waits until nothing is checked,
+/// MacCare isn't in front, and no recent duplicate or similar photo search has results.
 enum AutomaticScanBlocker: Equatable, Sendable {
     case notDue(Date)
     case off
@@ -104,6 +109,7 @@ enum AutomaticScanBlocker: Equatable, Sendable {
     case scanning
     case appInUse
     case itemsChecked
+    case recentResults
     case busy
 
     var explanation: String {
@@ -115,6 +121,7 @@ enum AutomaticScanBlocker: Equatable, Sendable {
         case .scanning: "Waiting for the current scan to finish."
         case .appInUse: "Due now. Waiting until you switch to another app."
         case .itemsChecked: "Due now. Waiting until no items are checked, because a new scan clears them."
+        case .recentResults: "Due now. Waiting a day after your last duplicate or similar photo search, because a new scan clears its results."
         case .busy: "Due now. Waiting for MacCare to finish what it's doing."
         }
     }
@@ -133,16 +140,27 @@ struct AutomaticScanConditions: Equatable, Sendable {
     var hasCheckedItems: Bool
     /// A cleanup, Put Back, duplicate search or similar photo search is running.
     var isBusy: Bool
+    /// When an automatic scan of that folder last started. A scan you stop, or one that fails,
+    /// saves no summary, so without this it would start again on every check.
+    var lastAttempt: Date? = nil
+    /// When the newest duplicate or similar photo search that found something finished.
+    var lastSearchResults: Date? = nil
 
-    /// Nil when a scan should start now, otherwise why it shouldn't.
+    /// How long an automatic scan waits after a search that found something.
+    static let searchResultsHold: TimeInterval = 86_400
+
+    /// Nil when a scan should start now, otherwise why it shouldn't. The next scan is due one
+    /// interval after the folder was last scanned, or after the last automatic attempt, if later.
     func blocker(now: Date) -> AutomaticScanBlocker? {
-        guard let due = frequency.nextScan(after: lastScan) else { return .off }
+        let last = [lastScan, lastAttempt].compactMap { $0 }.max()
+        guard let due = frequency.nextScan(after: last) else { return .off }
         guard location != nil else { return .noLocation }
         guard isLocationAvailable else { return .locationUnavailable }
         if due > now { return .notDue(due) }
         if isScanning { return .scanning }
         if isAppActive { return .appInUse }
         if hasCheckedItems { return .itemsChecked }
+        if let lastSearchResults, now.timeIntervalSince(lastSearchResults) < Self.searchResultsHold { return .recentResults }
         if isBusy { return .busy }
         return nil
     }

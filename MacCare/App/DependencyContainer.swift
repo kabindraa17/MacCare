@@ -24,6 +24,7 @@ final class DependencyContainer {
     let applicationLookup: any ApplicationLookup
     let notifier: any UserNotifying
     let loginItem: any LoginItemManaging
+    let alertStore: any LowStorageAlertStoring
     /// The user's home folder, where cleanup rules look for caches, logs and developer files.
     let homeDirectory: URL
 
@@ -49,6 +50,7 @@ final class DependencyContainer {
         applicationLookup: any ApplicationLookup = WorkspaceApplicationLookup(),
         notifier: (any UserNotifying)? = nil,
         loginItem: (any LoginItemManaging)? = nil,
+        alertStore: (any LowStorageAlertStoring)? = nil,
         homeDirectory: URL = SystemPaths.realHomeDirectory
     ) {
         self.scanner = scanner
@@ -72,6 +74,7 @@ final class DependencyContainer {
         self.applicationLookup = applicationLookup
         self.notifier = notifier ?? SilentNotifier()
         self.loginItem = loginItem ?? InMemoryLoginItem()
+        self.alertStore = alertStore ?? InMemoryLowStorageAlertStore()
         self.homeDirectory = homeDirectory
     }
 
@@ -104,7 +107,8 @@ final class DependencyContainer {
             folderPicker: OpenPanelFolderPicker(),
             preferencesRepository: preferences,
             notifier: SystemNotifier(),
-            loginItem: SystemLoginItem()
+            loginItem: SystemLoginItem(),
+            alertStore: UserDefaultsLowStorageAlertStore()
         )
     }
 }

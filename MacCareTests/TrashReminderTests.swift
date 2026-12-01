@@ -111,12 +111,16 @@ struct LowStorageTrashTests {
 
 // MARK: - Model
 
-/// Reports fixed states instead of looking on disk.
+/// Reports fixed states instead of looking on disk, and remembers what it was asked to check.
 private actor FixedTrashStates: TrashRestoring {
     var states: [UUID: TrashState]
+    private(set) var checked: [[String]] = []
     init(_ states: [UUID: TrashState]) { self.states = states }
     func set(_ newStates: [UUID: TrashState]) { states = newStates }
-    func states(for records: [CleanupRecord]) -> [UUID: TrashState] { states }
+    func states(for records: [CleanupRecord]) -> [UUID: TrashState] {
+        checked.append(records.map(\.name))
+        return states.filter { id, _ in records.contains { $0.id == id } }
+    }
     func restore(_ records: [CleanupRecord], allowedRoots: [URL], userProtected: [String]) -> [RestoreResult] { [] }
 }
 
@@ -143,10 +147,76 @@ struct TrashReminderModelTests {
         #expect(model.reminder == nil)
     }
 
+    @Test func neverRechecksItemsThatCantCountAgain() async throws {
+        let history = InMemoryHistory()
+        let emptied = record("Emptied", size: gigabyte)
+        let putBack = record("PutBack", size: gigabyte)
+        let oldUnknown = record("OldUnknown", size: gigabyte, daysAgo: 30)
+        let recentUnknown = record("RecentUnknown", size: gigabyte)
+        let waiting = record("Waiting", size: gigabyte)
+        try await history.append([emptied, putBack, oldUnknown, recentUnknown, waiting])
+        let states = FixedTrashStates([
+            emptied.id: .gone, putBack.id: .backInPlace, oldUnknown.id: .unknown,
+            recentUnknown.id: .unknown, waiting.id: .inTrash,
+        ])
+        let model = TrashReminderModel(history: history, restorer: states, actions: RecordingFileActions())
+
+        await model.refresh(now: now)
+        await model.refresh(now: now)
+
+        let checked = await states.checked
+        #expect(Set(checked[0]) == ["Emptied", "PutBack", "OldUnknown", "RecentUnknown", "Waiting"])
+        #expect(Set(checked[1]) == ["RecentUnknown", "Waiting"], "Gone, put back and old unchecked items aren't looked up again")
+        #expect(model.reminder?.confirmedBytes == gigabyte)
+        #expect(model.reminder?.uncheckedBytes == gigabyte)
+    }
+
+    @Test func frequentChecksAreThrottled() async throws {
+        let history = InMemoryHistory()
+        let waiting = record("Waiting", size: gigabyte)
+        try await history.append([waiting])
+        let states = FixedTrashStates([waiting.id: .inTrash])
+        let model = TrashReminderModel(history: history, restorer: states, actions: RecordingFileActions())
+
+        await model.refreshIfStale(now: now)
+        await model.refreshIfStale(now: now.addingTimeInterval(10))
+        #expect(await states.checked.count == 1)
+        await model.refreshIfStale(now: now.addingTimeInterval(TrashReminderModel.minimumInterval))
+        #expect(await states.checked.count == 2)
+    }
+
+    @Test func aHistoryThatCantBeReadClearsTheReminder() async throws {
+        let history = UnreadableHistory()
+        let waiting = record("Waiting", size: gigabyte)
+        try await history.append([waiting])
+        let model = TrashReminderModel(history: history, restorer: FixedTrashStates([waiting.id: .inTrash]), actions: RecordingFileActions())
+        await model.refresh(now: now)
+        #expect(model.reminder != nil)
+
+        await history.breakIt()
+        await model.refresh(now: now)
+        #expect(model.reminder == nil, "Never shows figures MacCare can't back up")
+    }
+
     @Test func showsNothingWithoutCleanups() async {
         let model = TrashReminderModel(history: InMemoryHistory(), restorer: FixedTrashStates([:]), actions: RecordingFileActions())
         await model.refresh(now: now)
         #expect(model.reminder == nil)
         model.showInFinder()
     }
+}
+
+/// A history whose file can stop being readable.
+private actor UnreadableHistory: CleanupHistoryRepository {
+    private var records: [CleanupRecord] = []
+    private var isBroken = false
+    func breakIt() { isBroken = true }
+    func loadAll() throws -> [CleanupRecord] {
+        if isBroken { throw MacCareError.persistenceFailed(reason: "Simulated corrupt file") }
+        return records
+    }
+    func append(_ newRecords: [CleanupRecord]) { records.insert(contentsOf: newRecords, at: 0) }
+    func markRestored(_ ids: Set<UUID>, on date: Date) {}
+    func removeRecords(before date: Date) -> Int { 0 }
+    func removeAll() { records = [] }
 }

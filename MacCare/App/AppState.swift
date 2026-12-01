@@ -64,6 +64,9 @@ final class AppState {
     @ObservationIgnored var openMainWindowAction: (() -> Void)?
     /// The automatic scan running now, which reports what it found when it finishes.
     @ObservationIgnored private var automaticScanTask: Task<Void, Never>?
+    /// When an automatic scan last started, and of which folder. The next one waits a full interval
+    /// after it, so a scan you stop, or one that fails, isn't started again on every check.
+    @ObservationIgnored private(set) var lastAutomaticScanAttempt: (locationID: UUID, date: Date)?
     private let homeDirectory: URL
 
     /// The scene identifier of the main window.
@@ -147,7 +150,10 @@ final class AppState {
             homeDirectory: container.homeDirectory
         )
 
-        monitoring = MonitoringModel(volumeInfo: container.volumeInfo, notifier: container.notifier, loginItem: container.loginItem)
+        monitoring = MonitoringModel(
+            volumeInfo: container.volumeInfo, notifier: container.notifier,
+            loginItem: container.loginItem, alertStore: container.alertStore
+        )
         trash = TrashReminderModel(history: container.historyRepository, restorer: container.trashRestorer, actions: container.fileActions)
 
         duplicatesFiles.adviser = { [weak self] in self?.duplicates.advice(for: $0) ?? .none }
@@ -216,7 +222,7 @@ final class AppState {
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                Task { await self.trash.refresh() }
+                Task { await self.trash.refreshIfStale() }
             }
         }
         (monitoring.notifier as? SystemNotifier)?.deliverPendingOpen()
@@ -226,6 +232,8 @@ final class AppState {
 
     /// Brings the main window to the front, opening it if it was closed.
     func showMainWindow() {
+        // A hidden app's windows aren't visible, so unhide first or a second window would open.
+        if NSApp.isHidden { NSApp.unhide(nil) }
         NSApp.activate()
         let window = NSApp.windows.first {
             $0.identifier?.rawValue.hasPrefix(Self.mainWindowID) == true && ($0.isVisible || $0.isMiniaturized)
@@ -251,7 +259,7 @@ final class AppState {
     /// What stands in the way of an automatic scan. A new scan clears every checkbox and replaces
     /// the result you may be looking at, so it waits until MacCare is in the background, nothing
     /// is checked, and nothing else is running.
-    private func automaticScanConditions(_ preferences: UserPreferences) -> AutomaticScanConditions {
+    func automaticScanConditions(_ preferences: UserPreferences) -> AutomaticScanConditions {
         let location = locations.location(id: preferences.automaticScanLocationID)
         let isBusy = allOperations.contains { $0.isCleanupRunning }
             || duplicates.isSearching || similarPhotos.isSearching || history.isRestoring
@@ -266,13 +274,16 @@ final class AppState {
             isScanning: scan.isScanning,
             isAppActive: NSApp.isActive,
             hasCheckedItems: scanResultOperations.contains { !$0.selection.isEmpty },
-            isBusy: isBusy
+            isBusy: isBusy,
+            lastAttempt: lastAutomaticScanAttempt.flatMap { $0.locationID == location?.id ? $0.date : nil },
+            lastSearchResults: [duplicates.resultsDate, similarPhotos.resultsDate].compactMap { $0 }.max()
         )
     }
 
     /// Scans a location in the background, then reports what Smart Care found.
     private func startAutomaticScan(of location: ScanLocation) {
         guard !scan.isScanning else { return }
+        lastAutomaticScanAttempt = (location.id, Date())
         startScan(of: location, showAnalyzer: false)
         automaticScanTask = Task { [weak self] in
             guard let self else { return }

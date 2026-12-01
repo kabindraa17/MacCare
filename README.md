@@ -109,19 +109,24 @@ MacCare/
 - The startup disk is checked every five minutes, when the Mac wakes, and when you switch to another
   app. A low-storage notification is sent once when free space reaches the level you chose, again if
   it gets worse, and once a day while the disk stays almost full, never more than once an hour.
-  Nothing is sent again until free space recovers and drops again.
+  Nothing is sent again until free space recovers and drops again. What was reported is saved, so
+  quitting and reopening MacCare never repeats an alert, and an alert is only recorded once it can
+  be shown, so the first one isn't lost while MacCare is still asking for permission.
 - Automatic scans run daily or weekly on one scan location, and only measure. A new scan clears
-  every checkbox and replaces the result you may be looking at, so a scan that's due waits until
-  MacCare isn't in front, nothing is checked, and no cleanup, search or Put Back is running.
-  Settings explains what it's waiting for. When it finishes, a notification reports what Smart Care
-  found, and clicking it opens Smart Care.
+  every checkbox and every feature's results, so a scan that's due waits until MacCare isn't in
+  front, nothing is checked, no cleanup, search or Put Back is running, and no duplicate or similar
+  photo search found something in the last day. Settings explains what it's waiting for. A scan you
+  stop, or one that fails, waits a full interval before the next try. When a scan finishes, a
+  notification reports what Smart Care found, and clicking it opens Smart Care.
 - Moving items to the Trash doesn't free space; emptying the Trash does, and MacCare never empties
   it. So the Dashboard and the menu bar show how much MacCare moved is still in the Trash, with a way
   to show those items in Finder, and the low-storage notification says how much emptying the Trash
   would free. Items MacCare sees in the Trash always count, and items put back or no longer in the
   Trash never do. Without Full Disk Access, macOS hides the Trash, so items MacCare can't check count
   only for a week after they were moved, the reminder says it can't be sure, and notifications don't
-  mention them.
+  mention them. Items that can't count again (gone, put back, or old and unchecked) aren't looked up
+  again until MacCare reopens, and checks when MacCare comes to the front happen at most every 30
+  seconds, so a long history stays cheap.
 - The Duplicate Finder groups files from the scan by size, rules out most of them by comparing a
   sample from the start and end of each file, then confirms the rest with a full SHA-256 of their
   contents. Hashing runs in parallel in the background and can be stopped. Files that changed since

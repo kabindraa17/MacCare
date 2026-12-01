@@ -46,7 +46,7 @@ struct DashboardView: View {
         }
         .onAppear {
             appState.dashboard.refresh()
-            Task { await appState.trash.refresh() }
+            Task { await appState.trash.refreshIfStale() }
         }
     }
 

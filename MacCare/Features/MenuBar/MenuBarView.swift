@@ -51,9 +51,11 @@ struct MenuBarContentView: View {
         .padding(14)
         .frame(width: 320)
         .onAppear {
+            // This window belongs to MacCare, so it stays hidden while MacCare is hidden (⌘H).
+            if NSApp.isHidden { NSApp.unhideWithoutActivation() }
             appState.openMainWindowAction = { openWindow(id: AppState.mainWindowID) }
             appState.monitoring.refreshVolume()
-            Task { await appState.trash.refresh() }
+            Task { await appState.trash.refreshIfStale() }
         }
     }
 

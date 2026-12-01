@@ -81,7 +81,12 @@ struct AutomaticScanSection: View {
             .accessibilityIdentifier("settings.automaticScanFrequency")
 
             if isOn {
-                Picker("Folder", selection: SettingsView.binding(\.automaticScanLocationID, in: settings)) {
+                // A folder removed from Scan Locations reads as none, so the picker shows "Choose a
+                // Folder" instead of a selection that matches no row.
+                Picker("Folder", selection: Binding(
+                    get: { appState.locations.location(id: settings.preferences.automaticScanLocationID)?.id },
+                    set: { id in settings.update { $0.automaticScanLocationID = id } }
+                )) {
                     if appState.locations.location(id: preferences.automaticScanLocationID) == nil {
                         Text("Choose a Folder").tag(UUID?.none)
                     }
