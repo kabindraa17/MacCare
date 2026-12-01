@@ -35,6 +35,8 @@ final class CleanupHistoryViewModel {
     @ObservationIgnored var grantedRoots: () async -> [URL] = { [] }
     /// Folders the user protected in Settings. Items are never put back inside them.
     @ObservationIgnored var protectedFolders: () -> [String] = { [] }
+    /// Reports when putting items back ends, for VoiceOver.
+    @ObservationIgnored var announce: (String) -> Void = { _ in }
 
     private let history: any CleanupHistoryRepository
     private let restorer: any TrashRestoring
@@ -148,6 +150,8 @@ final class CleanupHistoryViewModel {
             onHistoryChanged?()
         }
         restoreResults = results
+        let failed = results.count - restored.count
+        announce("Put back \(restored.count.formatted()) of \(results.count.formatted()) \(results.count == 1 ? "item" : "items")." + (failed > 0 ? " \(failed.formatted()) couldn't be put back." : ""))
         await load()
     }
 

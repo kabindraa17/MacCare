@@ -48,6 +48,8 @@ final class FileOperationsModel {
     /// Lets a feature attach advice to every plan it reviews, such as notes about running apps or
     /// the copies a duplicate must leave behind.
     @ObservationIgnored var adviser: (([SelectedItem]) -> CleanupAdvice)?
+    /// Reports when a cleanup ends, for VoiceOver.
+    @ObservationIgnored var announce: (String) -> Void = { _ in }
 
     private let actions: any FileActionsPerforming
     private let engine: any FileCleaning
@@ -166,6 +168,7 @@ final class FileOperationsModel {
             continuation.finish()
             guard let self else { return }
             self.cleanupStage = .finished(report)
+            self.announce(Self.announcement(for: report))
             let moved = report.trashedPaths
             if !moved.isEmpty {
                 self.selection.deselect(paths: moved)
@@ -175,6 +178,18 @@ final class FileOperationsModel {
                 self.errors.present(title: "Items Moved, but History Wasn't Saved", message: warning)
             }
         }
+    }
+
+    static func announcement(for report: CleanupReport) -> String {
+        let moved = report.trashed.count
+        var text = moved == 0
+            ? "Nothing was moved to the Trash."
+            : "Moved \(moved.formatted()) \(moved == 1 ? "item" : "items") to the Trash, \(report.trashedBytes.formattedBytes)."
+        let notMoved = report.notTrashed.count
+        if notMoved > 0 {
+            text += " \(notMoved.formatted()) \(notMoved == 1 ? "item wasn't" : "items weren't") moved."
+        }
+        return text
     }
 
     /// Stops after the current item. Items already moved stay in the Trash.

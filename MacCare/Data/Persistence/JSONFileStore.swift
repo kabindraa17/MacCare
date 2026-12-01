@@ -47,8 +47,19 @@ struct JSONFileStore<Value: Codable & Sendable>: Sendable {
             let data = try Self.encoder.encode(value)
             try data.write(to: fileURL, options: [.atomic])
         } catch {
-            throw MacCareError.persistenceFailed(reason: error.localizedDescription)
+            throw MacCareError.persistenceFailed(reason: Self.isOutOfSpace(error)
+                ? "There isn't enough free space on your disk. Free up some space, then try again."
+                : error.localizedDescription)
         }
+    }
+
+    /// True when writing failed because the disk is full.
+    static func isOutOfSpace(_ error: any Error) -> Bool {
+        let nsError = error as NSError
+        if nsError.domain == NSCocoaErrorDomain, nsError.code == NSFileWriteOutOfSpaceError { return true }
+        if nsError.domain == NSPOSIXErrorDomain, nsError.code == Int(ENOSPC) { return true }
+        if let underlying = nsError.userInfo[NSUnderlyingErrorKey] as? NSError { return isOutOfSpace(underlying) }
+        return false
     }
 
     private static var encoder: JSONEncoder {

@@ -16,7 +16,7 @@ struct RootView: View {
             appState.errors.current?.title ?? "Error",
             isPresented: Binding(
                 get: { appState.errors.current != nil },
-                set: { if !$0 { appState.errors.current = nil } }
+                set: { if !$0 { appState.errors.dismissCurrent() } }
             ),
             presenting: appState.errors.current
         ) { _ in

@@ -73,7 +73,10 @@ final class ApplicationsViewModel {
     private(set) var unreadableFolders: [String] = []
     private(set) var supportItems: [AppSupportItem] = []
     private(set) var supportState: LoadState = .idle
-    private(set) var leftovers: [LeftoverGroup] = []
+    private(set) var leftovers: [LeftoverGroup] = [] {
+        didSet { leftoverIndex = Dictionary(leftovers.flatMap(\.items).map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first }) }
+    }
+    @ObservationIgnored private var leftoverIndex: [String: AppSupportItem] = [:]
     private(set) var leftoversState: LoadState = .idle
     /// Running apps, keyed by bundle identifier.
     private(set) var runningApps: [String: String] = [:]
@@ -322,7 +325,7 @@ final class ApplicationsViewModel {
     var leftoverBytes: Int64 { leftovers.reduce(0) { $0 + $1.totalBytes } }
 
     func leftoverItem(atPath path: String) -> AppSupportItem? {
-        leftoverItems.first { $0.path == path }
+        leftoverIndex[path]
     }
 
     // MARK: - Cleanup
@@ -342,7 +345,7 @@ final class ApplicationsViewModel {
             notes.append("Apps from the App Store can be downloaded again from your purchases.")
         }
 
-        let support = (supportItems + leftoverItems).filter { paths.contains($0.path) }
+        let support = supportItems.filter { paths.contains($0.path) } + paths.compactMap { leftoverIndex[$0] }
         let caution = support.filter { $0.safety == .caution }.count
         if caution > 0 {
             notes.append("\(caution) selected item\(caution == 1 ? " is" : "s are") rated Caution, such as app data or containers, which may hold your documents. \(CleanupSafety.caution.summary)")

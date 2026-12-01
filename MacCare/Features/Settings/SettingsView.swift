@@ -18,7 +18,14 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
                 }
                 ForEach(locations) { location in
-                    FolderRow(path: location.path, name: location.displayName, systemImage: "folder.fill", removeHelp: "Remove MacCare's access to this folder") {
+                    FolderRow(
+                        path: location.path,
+                        name: location.displayName,
+                        systemImage: "folder.fill",
+                        removeHelp: "Remove MacCare's access to this folder",
+                        problem: appState.locations.unavailable[location.id],
+                        onLocate: { Task { await appState.locations.locateAgain(location) } }
+                    ) {
                         Task { await appState.locations.remove(location) }
                     }
                 }
@@ -158,6 +165,7 @@ struct SettingsView: View {
             Text("Excluded and protected folders are removed from the lists, and every other setting returns to its default.")
         }
         .task {
+            _ = await appState.locations.openAllAccess()
             if !appState.history.isLoaded { await appState.history.load() }
         }
     }
@@ -192,13 +200,17 @@ private struct FolderRow: View {
     let name: String
     let systemImage: String
     let removeHelp: String
+    /// Why MacCare can't open this folder, if it can't.
+    var problem: String?
+    var onLocate: (() -> Void)?
     let onRemove: () -> Void
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: systemImage)
-                .foregroundStyle(Color.accentColor)
+            Image(systemName: problem == nil ? systemImage : "exclamationmark.triangle.fill")
+                .foregroundStyle(problem == nil ? Color.accentColor : Color.orange)
                 .frame(width: 18)
+                .accessibilityLabel(problem == nil ? "" : "Unavailable")
             VStack(alignment: .leading, spacing: 2) {
                 Text(name)
                 Text(path)
@@ -207,8 +219,18 @@ private struct FolderRow: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .help(path)
+                if let problem {
+                    Text(problem)
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             Spacer()
+            if problem != nil, let onLocate {
+                Button("Locate…", action: onLocate)
+                    .help("Choose this folder again")
+            }
             Button(role: .destructive, action: onRemove) {
                 Image(systemName: "minus.circle")
             }

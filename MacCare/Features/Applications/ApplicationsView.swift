@@ -453,7 +453,7 @@ private struct SupportItemRow: View {
                 .help(item.allocatedSize == nil ? "macOS protects this folder, so MacCare doesn't measure it." : "")
         }
         .padding(.vertical, 2)
-        .accessibilityElement(children: .combine)
+        .checkableRow(isChecked: $isChecked)
     }
 }
 
@@ -644,6 +644,6 @@ private struct LeftoverRow: View {
                 .monospacedDigit()
                 .frame(width: 80, alignment: .trailing)
         }
-        .accessibilityElement(children: .combine)
+        .checkableRow(isChecked: $isChecked)
     }
 }

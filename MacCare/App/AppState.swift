@@ -136,6 +136,13 @@ final class AppState {
         }
         history.onItemsRestored = { [weak self] in self?.browser.itemsWereRestored($0) }
         settings.onChange = { [weak self] old in self?.settingsChanged(from: old) }
+
+        scan.announce = Announcer.announce
+        duplicates.announce = Announcer.announce
+        history.announce = Announcer.announce
+        for operations in allOperations {
+            operations.announce = Announcer.announce
+        }
     }
 
     func bootstrap() async {
@@ -146,6 +153,7 @@ final class AppState {
         largeFiles.applyDefaults(settings.preferences.largeOldFilesDefaults)
         await history.applyRetention(settings.preferences.historyRetention)
         await locations.load()
+        _ = await locations.openAllAccess()
         await scan.loadSummaries()
         await dashboard.loadCleanupActivity()
         analyzer.ensureSelection(in: locations.locations)

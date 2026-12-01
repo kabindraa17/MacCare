@@ -17,6 +17,8 @@ final class ScanSessionModel {
     /// Recent summaries, newest first. These persist across launches; full results don't.
     private(set) var recentSummaries: [ScanSummary] = []
     var options = ScanOptions()
+    /// Reports when a scan ends, for VoiceOver.
+    @ObservationIgnored var announce: (String) -> Void = { _ in }
 
     private let useCase: ScanLocationUseCase
     private let summaries: any ScanSummaryRepository
@@ -65,6 +67,8 @@ final class ScanSessionModel {
                 let outcome = try await useCase.execute(location: location, options: options) { continuation.yield($0) }
                 guard let self else { return }
                 self.phase = .completed(location, outcome.result)
+                let root = outcome.result.root
+                self.announce("Scan of \(location.displayName) finished. \(root.fileCount.formatted()) \(root.fileCount == 1 ? "file" : "files"), \(root.allocatedSize.formattedBytes).")
                 self.recentSummaries.removeAll { $0.id == outcome.summary.id }
                 self.recentSummaries.insert(outcome.summary, at: 0)
                 if let warning = outcome.persistenceWarning {
@@ -72,8 +76,10 @@ final class ScanSessionModel {
                 }
             } catch is CancellationError {
                 self?.phase = .cancelled(location)
+                self?.announce("Scan of \(location.displayName) cancelled.")
             } catch {
                 self?.phase = .failed(location, message: error.localizedDescription)
+                self?.announce("Scan of \(location.displayName) failed.")
             }
         }
     }

@@ -361,7 +361,7 @@ private struct RuleItemRow: View {
                 .monospacedDigit()
                 .frame(width: 80, alignment: .trailing)
         }
-        .accessibilityElement(children: .combine)
+        .checkableRow(isChecked: $isChecked)
     }
 }
 

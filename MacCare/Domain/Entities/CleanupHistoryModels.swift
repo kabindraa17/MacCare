@@ -99,6 +99,8 @@ struct CleanupHistorySummary: Equatable, Sendable {
     var inTrashBytes: Int64 = 0
     var notMovedCount = 0
     var restoredCount = 0
+    /// Trashed items whose whereabouts couldn't be checked, usually because the Trash is protected.
+    var uncheckedCount = 0
 
     init() {}
 
@@ -112,6 +114,7 @@ struct CleanupHistorySummary: Equatable, Sendable {
                     inTrashBytes += record.allocatedSize
                 }
                 if record.restoredDate != nil { restoredCount += 1 }
+                if (states[record.id] ?? .unknown) == .unknown { uncheckedCount += 1 }
             } else {
                 notMovedCount += 1
             }
