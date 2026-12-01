@@ -1,15 +1,28 @@
 import SwiftUI
 
-/// Children of one folder from a scan result. Double-click a folder to open it.
+/// Children of one folder from a scan result, with checkboxes and file actions.
+/// Double-click opens a folder, or previews or opens a file, depending on Settings.
 struct FileNodeTable: View {
     let nodes: [FileNode]
     let parentSize: Int64
     @Binding var sortOrder: [KeyPathComparator<FileNode>]
-    @Binding var selection: Set<FileNode.ID>
-    let onOpen: (FileNode) -> Void
+    @Binding var highlighted: Set<FileNode.ID>
+    let operations: FileOperationsModel
+    /// Builds the selectable item (with its absolute path) for a node.
+    let item: (FileNode) -> SelectedItem
+    let onOpenFolder: (FileNode) -> Void
+
+    @AppStorage(DoubleClickAction.storageKey) private var doubleClickAction: DoubleClickAction = .quickLook
 
     var body: some View {
-        Table(nodes, selection: $selection, sortOrder: $sortOrder) {
+        let selection = operations.selection
+
+        Table(nodes, selection: $highlighted, sortOrder: $sortOrder) {
+            TableColumn("") { node in
+                SelectionCheckbox(isOn: selection.binding(for: item(node)), name: node.name)
+            }
+            .width(22)
+
             TableColumn("Name", value: \.name) { node in
                 FileNodeNameCell(node: node)
             }
@@ -39,11 +52,41 @@ struct FileNodeTable: View {
             }
             .width(min: 100, ideal: 120)
         }
-        .contextMenu(forSelectionType: FileNode.ID.self) { _ in
-            EmptyView()
+        .contextMenu(forSelectionType: FileNode.ID.self) { ids in
+            let targets = nodes(for: ids)
+            if !targets.isEmpty {
+                FileContextMenu(items: targets.map(item), operations: operations) {
+                    if targets.count == 1, let node = targets.first, node.isContainer {
+                        Button(node.kind == .package ? "Show Package Contents" : "Open in Storage Analyzer") {
+                            onOpenFolder(node)
+                        }
+                    }
+                }
+            }
         } primaryAction: { ids in
-            guard ids.count == 1, let id = ids.first, let node = nodes.first(where: { $0.id == id }) else { return }
-            onOpen(node)
+            guard ids.count == 1, let node = nodes(for: ids).first else { return }
+            if node.kind == .directory {
+                onOpenFolder(node)
+            } else {
+                activate(item(node).url)
+            }
+        }
+        .onKeyPress(.space) {
+            let urls = nodes(for: highlighted).map { item($0).url }
+            guard !urls.isEmpty || operations.quickLookURL != nil else { return .ignored }
+            operations.toggleQuickLook(urls)
+            return .handled
+        }
+    }
+
+    private func nodes(for ids: Set<FileNode.ID>) -> [FileNode] {
+        nodes.filter { ids.contains($0.id) }
+    }
+
+    private func activate(_ url: URL) {
+        switch doubleClickAction {
+        case .open: operations.open(url)
+        case .quickLook: operations.toggleQuickLook([url])
         }
     }
 }
@@ -93,7 +136,7 @@ private struct FileNodeNameCell: View {
     }
 }
 
-private struct SizeCell: View {
+struct SizeCell: View {
     let bytes: Int64
     let parentSize: Int64
 

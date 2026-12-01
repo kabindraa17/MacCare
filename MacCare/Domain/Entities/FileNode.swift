@@ -7,13 +7,15 @@ import Foundation
 /// manageable for trees with millions of entries; absolute paths are reconstructed from the scan
 /// root plus the chain of ancestor names.
 final class FileNode: Identifiable, Sendable {
-    enum Kind: UInt8, Sendable {
+    enum Kind: UInt8, Sendable, Codable {
         case file
         case directory
         /// A directory that macOS presents as a single item (for example `.app` bundles).
         case package
         /// A symbolic link. Links are never followed during a scan.
         case symlink
+
+        var isContainer: Bool { self == .directory || self == .package }
     }
 
     struct Flags: OptionSet, Sendable, Hashable {

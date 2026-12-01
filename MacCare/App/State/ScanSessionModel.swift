@@ -78,6 +78,29 @@ final class ScanSessionModel {
         }
     }
 
+    /// Updates the current result after items were moved to the Trash, so sizes stay accurate
+    /// without a rescan. Paths outside the scanned folder are ignored.
+    func applyRemoval(ofPaths paths: [String]) {
+        guard case .completed(let location, let result) = phase else { return }
+        let updated = result.removing(paths: paths)
+        guard updated.root !== result.root else { return }
+        phase = .completed(location, updated)
+
+        let summary = ScanSummary(result: updated, locationID: location.id)
+        if let index = recentSummaries.firstIndex(where: { $0.id == summary.id }) {
+            recentSummaries[index] = summary
+        }
+        let summaries = summaries
+        let errors = errors
+        Task {
+            do {
+                try await summaries.save(summary)
+            } catch {
+                errors.present("Couldn't Update the Scan Summary", error)
+            }
+        }
+    }
+
     func cancel() {
         scanTask?.cancel()
     }

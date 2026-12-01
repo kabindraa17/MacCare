@@ -1,7 +1,8 @@
 import Foundation
 import Observation
 
-/// Drill-down position, sorting, and selection for browsing a scan result.
+/// Drill-down position, sorting, and row highlighting for browsing a scan result.
+/// Checked items live in the analyzer's `FileOperationsModel`.
 @Observable
 @MainActor
 final class StorageAnalyzerViewModel {
@@ -16,8 +17,9 @@ final class StorageAnalyzerViewModel {
     var sortOrder: [KeyPathComparator<FileNode>] = [KeyPathComparator(\FileNode.allocatedSize, order: .reverse)]
     var tableSelection: Set<FileNode.ID> = []
 
-    /// Folders opened below the root, outermost first. Only valid for `pathResultID`.
-    private(set) var path: [FileNode] = []
+    /// Names of the folders opened below the root, outermost first. Names rather than node references
+    /// so the position survives the tree being rebuilt after items move to the Trash.
+    private(set) var pathNames: [String] = []
     @ObservationIgnored private var pathResultID: UUID?
     @ObservationIgnored private var sortCache: (node: FileNode, order: [KeyPathComparator<FileNode>], children: [FileNode])?
 
@@ -26,36 +28,56 @@ final class StorageAnalyzerViewModel {
         selectedLocationID = locations.first?.id
     }
 
+    /// Folders from the root down to the current folder, excluding the root. Stops early if a folder
+    /// on the path no longer exists.
+    func resolvedPath(in result: ScanResult) -> [FileNode] {
+        guard pathResultID == result.id else { return [] }
+        var nodes: [FileNode] = []
+        var current = result.root
+        for name in pathNames {
+            guard let next = current.children.first(where: { $0.name == name && $0.isContainer }) else { break }
+            nodes.append(next)
+            current = next
+        }
+        return nodes
+    }
+
     func currentNode(in result: ScanResult) -> FileNode {
-        effectivePath(for: result).last ?? result.root
+        resolvedPath(in: result).last ?? result.root
+    }
+
+    func currentFolderURL(in result: ScanResult) -> URL {
+        resolvedPath(in: result).reduce(result.rootURL) { $0.appending(path: $1.name, directoryHint: .isDirectory) }
     }
 
     func breadcrumbs(in result: ScanResult) -> [Breadcrumb] {
-        let nodes = [result.root] + effectivePath(for: result)
+        let nodes = [result.root] + resolvedPath(in: result)
         return nodes.enumerated().map { Breadcrumb(id: $0.offset, name: $0.element.name) }
     }
 
     /// The absolute URL of a node in the current folder.
     func url(of node: FileNode, in result: ScanResult) -> URL {
-        let parent = effectivePath(for: result).reduce(result.rootURL) { $0.appending(path: $1.name) }
-        return parent.appending(path: node.name)
+        currentFolderURL(in: result).appending(path: node.name, directoryHint: node.isContainer ? .isDirectory : .notDirectory)
+    }
+
+    /// A selectable item for a node in the current folder.
+    func selectedItem(for node: FileNode, in result: ScanResult) -> SelectedItem {
+        SelectedItem(node: node, url: url(of: node, in: result))
     }
 
     func open(_ node: FileNode, in result: ScanResult) {
         guard node.isContainer else { return }
-        var newPath = effectivePath(for: result)
-        newPath.append(node)
-        setPath(newPath, for: result)
+        setPath(resolvedPath(in: result).map(\.name) + [node.name], for: result)
     }
 
     func navigate(toDepth depth: Int, in result: ScanResult) {
-        setPath(Array(effectivePath(for: result).prefix(depth)), for: result)
+        setPath(Array(resolvedPath(in: result).prefix(depth).map(\.name)), for: result)
     }
 
     func navigateUp(in result: ScanResult) {
-        let current = effectivePath(for: result)
+        let current = resolvedPath(in: result)
         guard !current.isEmpty else { return }
-        setPath(Array(current.dropLast()), for: result)
+        setPath(current.dropLast().map(\.name), for: result)
     }
 
     /// Children of `node` in the current sort order. Cached so large folders aren't re-sorted on every redraw.
@@ -68,12 +90,8 @@ final class StorageAnalyzerViewModel {
         return sorted
     }
 
-    private func effectivePath(for result: ScanResult) -> [FileNode] {
-        pathResultID == result.id ? path : []
-    }
-
-    private func setPath(_ newPath: [FileNode], for result: ScanResult) {
-        path = newPath
+    private func setPath(_ names: [String], for result: ScanResult) {
+        pathNames = names
         pathResultID = result.id
         tableSelection = []
     }

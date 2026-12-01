@@ -33,6 +33,8 @@ struct RootView: View {
             DashboardView()
         case .storageAnalyzer:
             StorageAnalyzerView()
+        case .fileBrowser:
+            FileBrowserView()
         case .settings:
             SettingsView()
         default:

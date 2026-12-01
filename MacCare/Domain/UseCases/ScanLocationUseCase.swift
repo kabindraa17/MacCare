@@ -1,8 +1,8 @@
 import Foundation
 import os
 
-/// Scans a saved location: resolves its bookmark, holds security-scoped access for the duration
-/// of the scan, runs the scanner, and records a summary.
+/// Scans a saved location: gets the folder through the access registry (which keeps sandbox
+/// access open for later file actions), runs the scanner, and records a summary.
 struct ScanLocationUseCase: Sendable {
     struct Outcome: Sendable {
         let result: ScanResult
@@ -12,7 +12,7 @@ struct ScanLocationUseCase: Sendable {
     }
 
     let scanner: any FileSystemScanning
-    let locations: any ScanLocationRepository
+    let access: any LocationAccessProviding
     let summaries: any ScanSummaryRepository
 
     func execute(
@@ -20,10 +20,8 @@ struct ScanLocationUseCase: Sendable {
         options: ScanOptions,
         progress: @escaping @Sendable (ScanProgress) -> Void
     ) async throws -> Outcome {
-        let access = try await locations.beginAccess(to: location)
-        defer { access.stop() }
-
-        let result = try await scanner.scan(root: access.url, options: options, progress: progress)
+        let root = try await access.rootURL(for: location)
+        let result = try await scanner.scan(root: root, options: options, progress: progress)
         let summary = ScanSummary(result: result, locationID: location.id)
 
         var warning: String?

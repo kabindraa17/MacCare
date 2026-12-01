@@ -9,11 +9,13 @@ final class ScanLocationsModel {
     private(set) var isLoaded = false
 
     private let repository: any ScanLocationRepository
+    private let access: any LocationAccessProviding
     private let picker: any FolderPicking
     private let errors: ErrorCenter
 
-    init(repository: any ScanLocationRepository, picker: any FolderPicking, errors: ErrorCenter) {
+    init(repository: any ScanLocationRepository, access: any LocationAccessProviding, picker: any FolderPicking, errors: ErrorCenter) {
         self.repository = repository
+        self.access = access
         self.picker = picker
         self.errors = errors
     }
@@ -55,6 +57,7 @@ final class ScanLocationsModel {
     }
 
     func remove(_ location: ScanLocation) async {
+        await access.revokeAccess(to: location.id)
         do {
             try await repository.removeLocation(id: location.id)
         } catch {
