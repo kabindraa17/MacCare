@@ -116,6 +116,9 @@ private struct FileNodeNameCell: View {
         if node.flags.contains(.hardLinkDuplicate) {
             badge("link", "A hard link to a file already counted elsewhere. It adds no extra space.")
         }
+        if node.flags.contains(.cloudOnly) {
+            badge("icloud", "Stored in the cloud, not on this Mac. It takes no space here, so MacCare didn't open it.")
+        }
         if node.flags.contains(.otherVolume) {
             badge("externaldrive", "Mount point for another volume. Not scanned.")
         }

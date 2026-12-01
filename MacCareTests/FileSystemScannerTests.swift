@@ -350,3 +350,52 @@ final class ProgressRecorder: @unchecked Sendable {
         lock.withLock { storage }
     }
 }
+
+// MARK: - Cloud-only folders
+
+@Suite("Cloud-only folders")
+struct CloudOnlyScanTests {
+    @Test("A folder stored only in the cloud is recorded without being opened")
+    func cloudOnlyFoldersArentOpened() async throws {
+        let tmp = try TemporaryDirectory()
+        try tmp.makeFile("Mobile Documents/Books/Book.epub/OEBPS/chapter.xhtml", size: 50_000)
+        try tmp.makeFile("Mobile Documents/Books/Notes.txt", size: 2_000)
+        try tmp.makeFile("Documents/Report.pdf", size: 8_000)
+
+        // macOS marks cloud-only folders itself, so the test says which one is.
+        let scanner = FileSystemScanner(isCloudOnly: { $0.lastPathComponent == "Book.epub" })
+        let result = try await scanner.scan(root: tmp.url, options: ScanOptions()) { _ in }
+
+        let book = try #require(result.root.child(named: "Mobile Documents")?.child(named: "Books")?.child(named: "Book.epub"))
+        #expect(book.flags.contains(.cloudOnly))
+        #expect(book.children.isEmpty, "Its contents weren't listed, so nothing was downloaded")
+        #expect(book.allocatedSize == 0, "It takes no space on this Mac")
+        #expect(book.kind == .package, "An .epub is a package")
+        #expect(book.category == .documents)
+        #expect(result.statistics.cloudOnlyFolderCount == 1)
+        #expect(result.statistics.fileCount == 2, "The two local files are counted, the book's contents aren't")
+        #expect(result.root.child(named: "Documents")?.child(named: "Report.pdf") != nil)
+    }
+
+    @Test("An ordinary folder isn't cloud-only")
+    func ordinaryFoldersArentCloudOnly() throws {
+        let tmp = try TemporaryDirectory()
+        let folder = try tmp.makeDirectory("Local")
+        #expect(!FileSystemScanner.isDataless(folder))
+        #expect(!FileSystemScanner.isDataless(tmp.path("Missing")), "A missing path isn't cloud-only")
+    }
+
+    @Test("Scan statistics saved before cloud-only folders were counted still load")
+    func olderStatisticsStillDecode() throws {
+        let json = #"{"fileCount":3,"directoryCount":1,"symlinkCount":0,"hiddenItemCount":0,"hardLinkDuplicateCount":0,"excludedItemCount":0,"skippedVolumeCount":0,"largeFileCount":0,"largeFileBytes":0,"categoryAllocatedBytes":[]}"#
+        let statistics = try JSONDecoder().decode(ScanStatistics.self, from: Data(json.utf8))
+        #expect(statistics.fileCount == 3)
+        #expect(statistics.cloudOnlyFolderCount == 0)
+
+        var counted = ScanStatistics()
+        counted.cloudOnlyFolderCount = 4
+        counted.categoryAllocatedBytes = [.images: 10]
+        let decoded = try JSONDecoder().decode(ScanStatistics.self, from: JSONEncoder().encode(counted))
+        #expect(decoded == counted)
+    }
+}
