@@ -74,6 +74,7 @@ private struct SidebarView: View {
                     ForEach(section.items) { item in
                         row(for: item)
                             .tag(item)
+                            .accessibilityIdentifier("sidebar.\(item.rawValue)")
                     }
                 }
             }

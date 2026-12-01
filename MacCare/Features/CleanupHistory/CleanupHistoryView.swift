@@ -125,10 +125,14 @@ private struct HistoryHeader: View {
                 }
             }
 
+            // No vertical fixedSize here: when SwiftUI measures the window's minimum size it offers
+            // a very narrow width, and a fixed-height footnote then wraps word by word and forces a
+            // window taller than the screen, pushing the top of the history under the toolbar.
             Text(footnote)
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .layoutPriority(1)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
