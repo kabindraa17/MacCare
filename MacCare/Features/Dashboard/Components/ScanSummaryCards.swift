@@ -165,6 +165,13 @@ struct CleanupInsightsCard: View {
         Card(title: "Cleanup Insights", systemImage: "sparkles") {
             VStack(spacing: 0) {
                 insightRow(
+                    title: "Smart Care",
+                    detail: "Junk, developer files and large files from the latest scan, with safe items checked",
+                    systemImage: SidebarItem.smartCare.systemImage,
+                    destination: .smartCare
+                )
+                Divider()
+                insightRow(
                     title: "Large files",
                     detail: largeFilesDetail,
                     systemImage: "doc.badge.clock",

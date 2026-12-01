@@ -1,6 +1,8 @@
 #if DEBUG
 import AppKit
 import Foundation
+import ImageIO
+import UniformTypeIdentifiers
 
 /// Launch configuration for the end-to-end UI tests in `MacCareUITests`.
 ///
@@ -104,6 +106,62 @@ struct UITestFixture {
         // Developer Cleanup: a Node project with node_modules.
         try writeFile("Projects/WebApp/package.json", bytes: 200, seed: 7)
         try writeFile("Projects/WebApp/node_modules/left-pad/index.js", bytes: 256_000, seed: 8)
+
+        // Similar Photos: the same scene at two sizes and brightness levels, and a different one.
+        try writeImage("Pictures/Beach.png", width: 1200, height: 900, scene: .disk, brightness: 0)
+        try writeImage("Pictures/Beach small.png", width: 600, height: 450, scene: .disk, brightness: 12)
+        try writeImage("Pictures/Mountain.png", width: 1200, height: 900, scene: .stripes, brightness: 0)
+    }
+
+    private enum Scene {
+        /// A left-to-right gradient with a bright disk.
+        case disk
+        /// Soft vertical stripes.
+        case stripes
+
+        func value(u: Double, v: Double) -> Double {
+            switch self {
+            case .disk:
+                let inDisk = (u - 0.3) * (u - 0.3) + (v - 0.4) * (v - 0.4) < 0.03
+                return inDisk ? 235 : 40 + 150 * u
+            case .stripes:
+                return 128 + 90 * sin(u * 3 * .pi)
+            }
+        }
+    }
+
+    /// Writes a PNG of `scene` with light noise, so it doesn't compress to almost nothing.
+    private func writeImage(_ relativePath: String, width: Int, height: Int, scene: Scene, brightness: Double) throws {
+        let url = home.appending(path: relativePath)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+
+        var pixels = [UInt8](repeating: 255, count: width * height * 4)
+        var random: UInt32 = 2_463_534_242
+        for y in 0..<height {
+            for x in 0..<width {
+                random ^= random << 13; random ^= random >> 17; random ^= random << 5
+                let noise = Double(random % 13) - 6
+                let base = scene.value(u: Double(x) / Double(width), v: Double(y) / Double(height)) + brightness + noise
+                let level = UInt8(max(0, min(255, base)))
+                let offset = (y * width + x) * 4
+                pixels[offset] = level
+                pixels[offset + 1] = level
+                pixels[offset + 2] = UInt8(max(0, min(255, base * 0.8)))
+            }
+        }
+
+        let image = pixels.withUnsafeMutableBytes { buffer -> CGImage? in
+            CGContext(
+                data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+            )?.makeImage()
+        }
+        guard let image,
+              let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        CGImageDestinationAddImage(destination, image, nil)
+        guard CGImageDestinationFinalize(destination) else { throw CocoaError(.fileWriteUnknown) }
     }
 
     private func writeFile(_ relativePath: String, megabytes: Int, seed: UInt8, ageInDays: Int? = nil) throws {

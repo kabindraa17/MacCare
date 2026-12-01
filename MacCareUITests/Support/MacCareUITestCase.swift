@@ -9,15 +9,20 @@ enum Fixture {
     static let duplicateOriginal = "Contract.pdf"
     static let duplicateCopy = "Contract copy.pdf"
     static let scratchNotes = "Scratch Notes.txt"
-    static let topLevelFolders = ["Desktop", "Documents", "Downloads", "Library", "Movies", "Projects"]
+    static let topLevelFolders = ["Desktop", "Documents", "Downloads", "Library", "Movies", "Pictures", "Projects"]
+    static let similarPhoto = "Beach.png"
+    static let similarPhotoSmall = "Beach small.png"
+    static let differentPhoto = "Mountain.png"
 }
 
 /// Sidebar items, by the accessibility identifier suffix set in `RootView`.
 enum Sidebar: String, CaseIterable {
     case dashboard
+    case smartCare
     case storageAnalyzer
     case smartJunk
     case duplicates
+    case similarPhotos
     case largeOldFiles
     case developerCleanup
     case fileBrowser
@@ -29,9 +34,11 @@ enum Sidebar: String, CaseIterable {
     var title: String {
         switch self {
         case .dashboard: "Dashboard"
+        case .smartCare: "Smart Care"
         case .storageAnalyzer: "Storage Analyzer"
         case .smartJunk: "Smart Junk Cleaner"
         case .duplicates: "Duplicate Finder"
+        case .similarPhotos: "Similar Photos"
         case .largeOldFiles: "Large & Old Files"
         case .developerCleanup: "Developer Cleanup"
         case .fileBrowser: "File Browser"

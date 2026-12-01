@@ -157,6 +157,50 @@ enum CleanupRuleSet {
             location: .inside(["Library/Saved Application State"]),
             extensions: ["savedstate"]
         ),
+        CleanupRule(
+            id: "junk.incompleteDownloads",
+            title: "Incomplete Downloads",
+            tool: nil,
+            systemImage: "arrow.down.circle.dotted",
+            explanation: "Downloads that stopped before they finished. Browsers can't open them, and resuming usually means starting the download again.",
+            safety: .safe,
+            location: .inside(["Downloads"]),
+            kinds: [.file, .directory, .package],
+            extensions: ["download", "crdownload", "part", "partial", "opdownload"]
+        ),
+        CleanupRule(
+            id: "junk.mailDownloads",
+            title: "Mail Attachment Copies",
+            tool: "Mail",
+            systemImage: "paperclip",
+            explanation: "Copies Mail saves when you open or Quick Look an attachment. The originals stay in your email, so Mail makes a new copy the next time you open one.",
+            safety: .safe,
+            location: .inside(["Library/Containers/com.apple.mail/Data/Library/Mail Downloads"]),
+            appBundleIDs: ["com.apple.mail"]
+        ),
+        CleanupRule(
+            id: "junk.adobeMediaCache",
+            title: "Adobe Media Cache",
+            tool: "Adobe",
+            systemImage: "film.stack",
+            explanation: "Audio and video previews Premiere Pro, After Effects and other Adobe apps create when you import media. They're rebuilt when you open a project, which can take a while for long footage.",
+            safety: .safe,
+            location: .folders([
+                "Library/Application Support/Adobe/Common/Media Cache Files",
+                "Library/Application Support/Adobe/Common/Media Cache",
+            ]),
+            appBundleIDs: ["com.adobe.PremierePro", "com.adobe.AfterEffects", "com.adobe.Audition", "com.adobe.mediaencoder"]
+        ),
+        CleanupRule(
+            id: "junk.deviceBackups",
+            title: "iPhone & iPad Backups",
+            tool: nil,
+            systemImage: "externaldrive.badge.timemachine",
+            explanation: "Backups of your devices made with Finder. Each one can restore a device to how it was. Only remove a backup if the device is backed up to iCloud or a newer backup, or you no longer have it.",
+            safety: .caution,
+            location: .inside(["Library/Application Support/MobileSync/Backup"]),
+            kinds: [.directory]
+        ),
     ]
 
     /// Caches that hold account, sync or security state. They're left out entirely: removing them

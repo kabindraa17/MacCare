@@ -22,6 +22,8 @@ final class AppState {
     let applications: ApplicationsViewModel
     let history: CleanupHistoryViewModel
     let diagnostics: DiagnosticsViewModel
+    let smartCare: SmartCareViewModel
+    let similarPhotos: SimilarPhotosViewModel
     /// File actions and selection for the Storage Analyzer.
     let analyzerFiles: FileOperationsModel
     /// File actions and selection for the File Browser.
@@ -38,15 +40,19 @@ final class AppState {
     let applicationsFiles: FileOperationsModel
     /// File actions and selection for System Diagnostics.
     let diagnosticsFiles: FileOperationsModel
+    /// File actions and selection for Smart Care.
+    let smartCareFiles: FileOperationsModel
+    /// File actions and selection for Similar Photos.
+    let similarPhotosFiles: FileOperationsModel
 
     /// Every feature's file operations, for keeping selections consistent.
     private var allOperations: [FileOperationsModel] {
-        [analyzerFiles, browserFiles, largeFilesFiles, duplicatesFiles, junkFiles, developerFiles, applicationsFiles, diagnosticsFiles]
+        [analyzerFiles, browserFiles, largeFilesFiles, duplicatesFiles, junkFiles, developerFiles, applicationsFiles, diagnosticsFiles, smartCareFiles, similarPhotosFiles]
     }
 
     /// Features whose selections refer to the current scan result.
     private var scanResultOperations: [FileOperationsModel] {
-        [analyzerFiles, largeFilesFiles, duplicatesFiles, junkFiles, developerFiles, diagnosticsFiles]
+        [analyzerFiles, largeFilesFiles, duplicatesFiles, junkFiles, developerFiles, diagnosticsFiles, smartCareFiles, similarPhotosFiles]
     }
 
     @ObservationIgnored private var didBootstrap = false
@@ -93,6 +99,8 @@ final class AppState {
         developerFiles = makeOperations(.developerCleanup)
         applicationsFiles = makeOperations(.applications)
         diagnosticsFiles = makeOperations(.diagnostics)
+        smartCareFiles = makeOperations(.smartCare)
+        similarPhotosFiles = makeOperations(.similarPhotos)
 
         duplicates = DuplicatesViewModel(
             selection: duplicatesFiles.selection,
@@ -115,12 +123,24 @@ final class AppState {
             errors: errors
         )
         diagnostics = DiagnosticsViewModel(volumeInfo: container.volumeInfo, homeDirectory: container.homeDirectory)
+        smartCare = SmartCareViewModel(
+            selection: smartCareFiles.selection,
+            homeDirectory: container.homeDirectory,
+            runningApplications: container.runningApplications
+        )
+        similarPhotos = SimilarPhotosViewModel(
+            selection: similarPhotosFiles.selection,
+            finder: container.similarPhotoFinder,
+            homeDirectory: container.homeDirectory
+        )
 
         duplicatesFiles.adviser = { [weak self] in self?.duplicates.advice(for: $0) ?? .none }
         junkFiles.adviser = { [weak self] in self?.junk.advice(for: $0) ?? .none }
         developerFiles.adviser = { [weak self] in self?.developer.advice(for: $0) ?? .none }
         applicationsFiles.adviser = { [weak self] in self?.applications.advice(for: $0) ?? .none }
         diagnosticsFiles.adviser = { [weak self] in self?.diagnostics.advice(for: $0) ?? .none }
+        smartCareFiles.adviser = { [weak self] in self?.smartCare.advice(for: $0) ?? .none }
+        similarPhotosFiles.adviser = { [weak self] in self?.similarPhotos.advice(for: $0) ?? .none }
 
         for operations in allOperations {
             operations.onItemsTrashed = { [weak self] in self?.itemsMovedToTrash($0) }
@@ -139,6 +159,7 @@ final class AppState {
 
         scan.announce = Announcer.announce
         duplicates.announce = Announcer.announce
+        similarPhotos.announce = Announcer.announce
         history.announce = Announcer.announce
         for operations in allOperations {
             operations.announce = Announcer.announce
@@ -171,6 +192,7 @@ final class AppState {
             operations.selection.clear()
         }
         duplicates.reset()
+        similarPhotos.reset()
         scan.options = settings.preferences.scanOptions
         scan.start(location)
     }
@@ -191,6 +213,7 @@ final class AppState {
             operations.selection.deselect(paths: paths)
         }
         duplicates.itemsWereRemoved(paths)
+        similarPhotos.itemsWereRemoved(paths)
         browser.itemsWereRemoved(paths)
         applications.itemsWereRemoved(paths)
         Task {

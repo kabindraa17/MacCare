@@ -10,6 +10,8 @@ enum CleanupSource: String, Codable, Sendable {
     case developerCleanup
     case applications
     case diagnostics
+    case smartCare
+    case similarPhotos
 
     var displayName: String {
         switch self {
@@ -21,6 +23,8 @@ enum CleanupSource: String, Codable, Sendable {
         case .developerCleanup: "Developer Cleanup"
         case .applications: "Applications"
         case .diagnostics: "System Diagnostics"
+        case .smartCare: "Smart Care"
+        case .similarPhotos: "Similar Photos"
         }
     }
 }

@@ -137,12 +137,18 @@ final class RuleCleanupViewModel {
     /// Rule-explained items skip the general Library and hidden-item warnings.
     func advice(for selected: [SelectedItem]) -> CleanupAdvice {
         runningApps = runningApplications.runningApplications()
-        let items = selected.compactMap { itemsByPath[$0.path] }
+        return Self.advice(for: selected.compactMap { itemsByPath[$0.path] }, runningApps: runningApps)
+    }
+
+    /// Review notes for rule-found items: running apps that use them, and items rated Caution.
+    static func advice(for items: [Item], runningApps: [String: String]) -> CleanupAdvice {
         var notes: [String] = []
 
         var running: [String] = []
         for item in items {
-            if let name = runningAppName(for: item), !running.contains(name) { running.append(name) }
+            if let name = item.appBundleIDs.lazy.compactMap({ runningApps[$0] }).first, !running.contains(name) {
+                running.append(name)
+            }
         }
         if !running.isEmpty {
             let names = ListFormatter.localizedString(byJoining: running.map { "“\($0)”" })
