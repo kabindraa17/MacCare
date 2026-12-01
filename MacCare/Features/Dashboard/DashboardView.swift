@@ -12,6 +12,14 @@ struct DashboardView: View {
             VStack(alignment: .leading, spacing: 16) {
                 DiskOverviewCard(state: appState.dashboard.volume) { appState.selection = .diagnostics }
 
+                if let reminder = appState.trash.reminder {
+                    TrashReminderCard(
+                        reminder: reminder,
+                        onShowInFinder: appState.trash.showInFinder,
+                        onShowHistory: { appState.selection = .cleanupHistory }
+                    )
+                }
+
                 LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
                     LastScanCard(
                         summary: summary,
@@ -36,7 +44,10 @@ struct DashboardView: View {
                     .help("Refresh disk information")
             }
         }
-        .onAppear { appState.dashboard.refresh() }
+        .onAppear {
+            appState.dashboard.refresh()
+            Task { await appState.trash.refresh() }
+        }
     }
 
     private func rescanLocation(for summary: ScanSummary?) -> ScanLocation? {

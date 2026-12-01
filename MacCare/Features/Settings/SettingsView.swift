@@ -38,6 +38,10 @@ struct SettingsView: View {
                 footer("MacCare can only read folders listed here. Removing a folder only removes MacCare's saved access. The folder itself isn't touched.")
             }
 
+            MonitoringSection()
+
+            AutomaticScanSection()
+
             Section("Appearance") {
                 Picker("Appearance", selection: binding(\.appearance)) {
                     ForEach(AppearancePreference.allCases) { Text($0.title).tag($0) }
@@ -144,7 +148,7 @@ struct SettingsView: View {
             Section {
                 Button("Restore Default Settings…") { isConfirmingReset = true }
             } footer: {
-                footer("Restores every setting on this page except your scan locations and the history itself.")
+                footer("Restores every setting on this page except your scan locations, opening at login, and the history itself.")
             }
         }
         .formStyle(.grouped)
@@ -165,14 +169,19 @@ struct SettingsView: View {
             Text("Excluded and protected folders are removed from the lists, and every other setting returns to its default.")
         }
         .task {
+            appState.monitoring.refreshLoginItem()
+            await appState.monitoring.refreshPermission()
             _ = await appState.locations.openAllAccess()
             if !appState.history.isLoaded { await appState.history.load() }
         }
     }
 
     private func binding<Value>(_ keyPath: WritableKeyPath<UserPreferences, Value>) -> Binding<Value> {
-        let settings = appState.settings
-        return Binding(
+        Self.binding(keyPath, in: appState.settings)
+    }
+
+    static func binding<Value>(_ keyPath: WritableKeyPath<UserPreferences, Value>, in settings: SettingsModel) -> Binding<Value> {
+        Binding(
             get: { settings.preferences[keyPath: keyPath] },
             set: { value in settings.update { $0[keyPath: keyPath] = value } }
         )

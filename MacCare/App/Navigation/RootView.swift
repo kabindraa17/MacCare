@@ -3,6 +3,7 @@ import SwiftUI
 
 struct RootView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         @Bindable var appState = appState
@@ -24,7 +25,10 @@ struct RootView: View {
         } message: { error in
             Text(error.message)
         }
-        .task { await appState.bootstrap() }
+        .task {
+            appState.openMainWindowAction = { openWindow(id: AppState.mainWindowID) }
+            await appState.bootstrap()
+        }
         .onChange(of: appState.settings.preferences.appearance, initial: true) { _, appearance in
             NSApplication.shared.appearance = switch appearance {
             case .system: nil
