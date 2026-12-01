@@ -17,7 +17,7 @@ Under active development, in phases.
 | 3. Storage Analysis | Large and old files, folder size visualization | Done |
 | 4. Advanced Cleanup | Duplicates (SHA-256), junk cleaner, developer cleanup | Done |
 | 5. Management and Diagnostics | Applications, cleanup history, diagnostics, settings | Done |
-| 6. Polish | Performance, accessibility, error handling | Planned |
+| 6. Polish | Performance, accessibility, error handling | Done |
 
 ## Requirements
 
@@ -103,5 +103,13 @@ MacCare/
   holds. Package contents, the Trash and app containers are never listed.
 - Settings are stored as JSON and decoded leniently, so adding a setting never invalidates an older
   file. Scan settings (hidden files, exclusions, large-file size) apply to the next scan.
+- Selection totals are worked out when read, not on every change, so checking a large group (which
+  checks its items one by one) stays fast: 20,000 items take under half a second.
+- Rows that VoiceOver reads as one element report whether they're checked and offer Check and
+  Uncheck actions. Scans, duplicate searches, cleanups and Put Back announce when they finish.
+- Errors are shown one at a time, in order; repeats are shown once. A full disk gets a plain
+  explanation. Scan locations MacCare can't open (moved, deleted, unmounted, or in the Trash) are
+  flagged in Settings with a way to locate them again, and are left out of the folders features
+  may change.
 - Services are behind protocols so tests can replace them with fakes.
 - Tests use Swift Testing and run only against temporary folders, never real user data.

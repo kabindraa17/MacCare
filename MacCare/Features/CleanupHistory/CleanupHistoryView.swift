@@ -135,7 +135,7 @@ private struct HistoryHeader: View {
     }
 
     private var footnote: String {
-        let unknown = model.records.contains { model.state(of: $0) == .unknown }
+        let unknown = !model.isCheckingTrash && model.summary.uncheckedCount > 0
         var text = "Space is freed only when the Trash is emptied. Select items to put them back where they came from, or show them in the Trash."
         if unknown {
             text += " macOS protects the Trash, so MacCare can't see inside it without Full Disk Access."

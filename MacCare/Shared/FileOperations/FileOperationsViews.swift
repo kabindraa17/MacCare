@@ -172,3 +172,15 @@ extension FileSelectionModel {
         )
     }
 }
+
+extension View {
+    /// For a row with a checkbox that VoiceOver reads as one element. Combining hides the checkbox,
+    /// so the row reports whether it's checked and offers Check or Uncheck itself.
+    func checkableRow(isChecked: Binding<Bool>, isEnabled: Bool = true) -> some View {
+        accessibilityElement(children: .combine)
+            .accessibilityValue(isChecked.wrappedValue ? "Checked" : "Not checked")
+            .accessibilityAction(named: isChecked.wrappedValue ? "Uncheck" : "Check") {
+                if isEnabled { isChecked.wrappedValue.toggle() }
+            }
+    }
+}

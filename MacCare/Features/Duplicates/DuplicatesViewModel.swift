@@ -28,6 +28,8 @@ final class DuplicatesViewModel {
     let selection: FileSelectionModel
     private let finder: any DuplicateFinding
     private let homeDirectory: URL
+    /// Reports when a search ends, for VoiceOver.
+    @ObservationIgnored var announce: (String) -> Void = { _ in }
     @ObservationIgnored private var searchTask: Task<Void, Never>?
     @ObservationIgnored private var groupIndexByPath: [String: Int] = [:]
 
@@ -94,10 +96,16 @@ final class DuplicatesViewModel {
                 let report = DuplicateReport(resultID: resultID, criteria: criteria, generatedAt: Date(), sizeGroups: sizeGroups, outcome: outcome)
                 guard let self else { return }
                 self.setReport(report)
+                let groups = report.groups.count
+                self.announce(groups == 0
+                    ? "Duplicate search finished. No duplicates found."
+                    : "Duplicate search finished. \(groups.formatted()) \(groups == 1 ? "group" : "groups") of duplicates found.")
             } catch is CancellationError {
                 self?.phase = .cancelled(resultID: resultID)
+                self?.announce("Duplicate search cancelled.")
             } catch {
                 self?.phase = .failed(resultID: resultID, message: error.localizedDescription)
+                self?.announce("Duplicate search failed.")
             }
         }
     }
