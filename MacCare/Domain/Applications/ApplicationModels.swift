@@ -11,7 +11,10 @@ struct InstalledApp: Identifiable, Sendable, Hashable {
     let alternateNames: [String]
     let isFromAppStore: Bool
     let fileIdentifier: UInt64?
+    /// When the app was last opened, as recorded by Spotlight.
     let lastUsedDate: Date?
+    /// When the app was added to this Mac, as recorded by Spotlight.
+    var addedDate: Date? = nil
 
     var id: String { url.path }
     var path: String { url.path }

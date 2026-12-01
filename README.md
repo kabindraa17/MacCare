@@ -21,6 +21,7 @@ Under active development, in phases.
 | 7. Smart Care | One-step cleanup, similar photos, more junk types, end-to-end UI tests | Done |
 | 8. Menu Bar and Monitoring | Menu bar, low-storage notifications, automatic scans, opening at login, Trash reminder | Done |
 | 9. Scan Comparison | What grew or shrank since the previous scan of a folder | In progress |
+| 10. Unused Apps and Startup Items | Apps not opened in months, launch agents and login items | In progress |
 
 ## Requirements
 
@@ -168,6 +169,17 @@ MacCare/
   that may hold your data, such as Application Support and containers, start unchecked. Leftovers
   are Library files named after bundle identifiers that Launch Services can't find on this Mac;
   ones sharing a developer with an installed app are rated Caution.
+- Applications can show only apps not opened in 3, 6 or 12 months, from the last-opened date
+  Spotlight records. An app never opened counts from when it was added, so a new app isn't called
+  unused, and apps that come with macOS never are. When Spotlight has no record of any app being
+  opened, MacCare says so instead of guessing. The Dashboard links to the apps not opened in six
+  months.
+- Startup lists launch agents and daemons (in your Library folder, for all users, and system
+  ones) and the login items and agents inside apps, with the app each belongs to and whether the
+  program it starts is gone. Apple's own items are left out. MacCare only reads these files: it
+  never loads or unloads anything, and only items in your own Library folder can be moved to the
+  Trash, which takes effect after you log out or restart. The App Sandbox doesn't let MacCare see
+  which items you've allowed, or the apps that open at login, so Startup links to System Settings.
 - System Diagnostics rates startup-disk free space (counting purgeable space macOS can free), and
   from the latest scan lists broken symbolic links (checked on disk; links MacCare can't follow are
   counted, not reported as broken), unfinished downloads, unreadable items, and how much the Trash

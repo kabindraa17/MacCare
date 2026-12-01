@@ -16,6 +16,8 @@ struct ApplicationsView: View {
                 InstalledAppsView(model: model, operations: operations)
             case .leftovers:
                 LeftoversView(model: model, operations: operations)
+            case .startup:
+                StartupItemsView(model: model, operations: operations)
             }
         }
         .fileOperations(operations)
@@ -31,6 +33,13 @@ struct ApplicationsView: View {
             }
             ToolbarItemGroup {
                 if model.mode == .installed {
+                    Picker("Show", selection: $model.usageFilter) {
+                        ForEach(AppUsageFilter.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.menu)
+                    .fixedSize()
+                    .help("Show apps you haven't opened in a while")
+                    .accessibilityIdentifier("applications.usageFilter")
                     Picker("Sort By", selection: $model.sortOrder) {
                         ForEach(ApplicationsViewModel.SortOrder.allCases) { Text($0.title).tag($0) }
                     }
@@ -48,6 +57,7 @@ struct ApplicationsView: View {
         .task { await model.load() }
         .onChange(of: model.mode) { _, mode in
             if mode == .leftovers && model.leftoversState == .idle { model.loadLeftovers() }
+            if mode == .startup && model.startupState == .idle { model.loadStartupItems() }
         }
         .onChange(of: appState.locations.locations) { _, _ in
             Task { await model.load() }
@@ -154,23 +164,50 @@ private struct InstalledAppsView: View {
 
     private var appList: some View {
         let apps = model.visibleApps
+        let filter = model.usageFilter
+        let now = Date()
 
         return VStack(spacing: 0) {
             List(apps, selection: $model.selectedAppID) { app in
-                AppRow(app: app, size: model.sizes[app.path], isRunning: model.isRunning(app))
+                AppRow(
+                    app: app, size: model.sizes[app.path], isRunning: model.isRunning(app),
+                    subtitle: filter == .all ? nil : app.usageDescription(now: now)
+                )
             }
             .listStyle(.inset)
             .overlay {
                 if apps.isEmpty {
-                    ContentUnavailableView.search(text: model.searchText)
+                    if filter == .all || !model.searchText.trimmingCharacters(in: .whitespaces).isEmpty {
+                        ContentUnavailableView.search(text: model.searchText)
+                    } else if !model.isUsageRecorded {
+                        ContentUnavailableView {
+                            Label("No Record of App Use", systemImage: "clock.badge.questionmark")
+                        } description: {
+                            Text("macOS hasn't recorded when your apps were last opened, so MacCare can't tell which ones you don't use. Spotlight keeps this record; it may be turned off.")
+                        }
+                    } else {
+                        ContentUnavailableView {
+                            Label("No Unused Apps", systemImage: "checkmark.circle")
+                        } description: {
+                            Text("You've opened every app \(filter.period), apart from those that come with macOS.")
+                        }
+                    }
                 }
             }
             Divider()
             HStack {
-                Text("\(model.apps.count.formatted()) apps")
-                Spacer()
-                Text(model.totalAppBytes.formattedBytes)
-                    .monospacedDigit()
+                if filter == .all {
+                    Text("\(model.apps.count.formatted()) apps")
+                    Spacer()
+                    Text(model.totalAppBytes.formattedBytes)
+                        .monospacedDigit()
+                } else {
+                    Text("\(apps.count.formatted()) of \(model.apps.count.formatted()) apps not opened \(filter.period)")
+                        .accessibilityIdentifier("applications.unusedSummary")
+                    Spacer()
+                    Text(model.bytes(of: apps).formattedBytes)
+                        .monospacedDigit()
+                }
             }
             .font(.caption)
             .foregroundStyle(.secondary)
@@ -197,6 +234,8 @@ private struct AppRow: View {
     let app: InstalledApp
     let size: Int64?
     let isRunning: Bool
+    /// Shown instead of the version, such as when the app was last opened.
+    var subtitle: String? = nil
 
     var body: some View {
         HStack(spacing: 8) {
@@ -213,7 +252,7 @@ private struct AppRow: View {
                             .accessibilityLabel("Open")
                     }
                 }
-                Text(app.version.map { "Version \($0)" } ?? " ")
+                Text(subtitle ?? app.version.map { "Version \($0)" } ?? " ")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -510,10 +549,12 @@ private struct LeftoversView: View {
                         .monospacedDigit()
                     Spacer()
                 }
+                // No vertical fixedSize: it can force a window taller than the screen (see Startup).
                 Text("Files named after apps that macOS can't find on this Mac. They're usually left behind after an app is deleted, but apps on other disks, command-line tools and apps you haven't opened yet may use them too. Check before removing anything.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .layoutPriority(1)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)

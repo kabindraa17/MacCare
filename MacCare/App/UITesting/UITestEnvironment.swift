@@ -111,6 +111,16 @@ struct UITestFixture {
         try writeImage("Pictures/Beach.png", width: 1200, height: 900, scene: .disk, brightness: 0)
         try writeImage("Pictures/Beach small.png", width: 600, height: 450, scene: .disk, brightness: 12)
         try writeImage("Pictures/Mountain.png", width: 1200, height: 900, scene: .stripes, brightness: 0)
+
+        // Startup items: a launch agent left behind by an app that's gone.
+        let agent = home.appending(path: "Library/LaunchAgents/com.example.FixtureSync.plist")
+        try FileManager.default.createDirectory(at: agent.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let plist: NSDictionary = [
+            "Label": "com.example.FixtureSync",
+            "Program": "/Applications/FixtureSync.app/Contents/MacOS/FixtureSync",
+            "RunAtLoad": true,
+        ]
+        try plist.write(to: agent)
     }
 
     private enum Scene {
