@@ -18,6 +18,9 @@ struct SmartCareReport: Sendable {
 
     /// How many large files are listed.
     static let largeFileLimit = 10
+    /// What Smart Care counts as a large file, whatever Large & Old Files is set to. "Show All"
+    /// opens Large & Old Files with these criteria, so both list the same files.
+    static let largeFileCriteria = LargeOldFilesCriteria()
 
     /// Junk and developer items, as found by their rules.
     var ruleItems: [RuleCleanupReport.Item] { junk.items + developer.items }
@@ -60,13 +63,12 @@ struct SmartCareReport: Sendable {
         )
         try Task.checkCancellation()
 
-        // Same default as Large & Old Files: 100 MB or larger, any age.
+        // Every match, not just the first rows, so the totals are complete. Files of 100 MB or
+        // more are few, so listing all of them is quick.
         let index = try ScanFileIndex.make(from: result)
-        let large = try LargeOldFilesReport.make(index: index, criteria: LargeOldFilesCriteria(), now: now)
-        let claimed = (junk.items + developer.items).map(\.path)
-        let unclaimed = large.rows.filter { row in
-            !claimed.contains { row.path == $0 || PathNormalizer.isDescendant(row.path, of: $0) }
-        }
+        let large = try LargeOldFilesReport.make(index: index, criteria: largeFileCriteria, now: now, rowLimit: .max)
+        let claimed = Set((junk.items + developer.items).map(\.path))
+        let unclaimed = large.rows.filter { !PathNormalizer.isAtOrInside($0.path, anyOf: claimed) }
 
         return SmartCareReport(
             resultID: result.id,

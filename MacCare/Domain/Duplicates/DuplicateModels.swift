@@ -133,8 +133,9 @@ struct DuplicateGroup: Identifiable, Sendable {
     var name: String { files.first?.name ?? "" }
     var category: FileCategory { files.first?.node.category ?? .other }
 
+    /// The group without files at or inside `paths`, or nil when fewer than two are left.
     func removing(_ paths: Set<String>) -> DuplicateGroup? {
-        let remaining = files.filter { !paths.contains($0.path) }
+        let remaining = files.filter { !PathNormalizer.isAtOrInside($0.path, anyOf: paths) }
         guard remaining.count > 1 else { return nil }
         return DuplicateGroup(id: id, logicalSize: logicalSize, files: remaining)
     }

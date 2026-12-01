@@ -63,22 +63,66 @@ private func fingerprint(_ hash: UInt64, _ width: Int = 100, _ height: Int = 100
 
 @Suite("Similar photo grouping")
 struct SimilarPhotoGroupingTests {
-    @Test func groupsFingerprintsWithinTheDistance() {
+    @Test func groupsFingerprintsWithinTheDistance() throws {
         let base: UInt64 = 0xF0F0_F0F0_0F0F_0F0F
-        let clusters = SimilarPhotoGrouping.clusters(
+        let clusters = try SimilarPhotoGrouping.clusters(
             of: [fingerprint(base), fingerprint(base ^ 0b111), fingerprint(~base), fingerprint(base ^ 0b1)],
             maximumDistance: 4
         )
         #expect(clusters == [[0, 1, 3]])
     }
 
-    @Test func chainsOfAlikePhotosFormOneGroup() {
-        // 0 is like 1 and 1 is like 2, but 0 and 2 differ by 8 bits, as in a burst of shots.
-        let clusters = SimilarPhotoGrouping.clusters(
+    @Test func everyPhotoIsCloseToTheOneKept() throws {
+        // 0 is like 1 and 1 is like 2, but 0 and 2 differ by 8 bits, as at the ends of a slowly
+        // changing series. 2 isn't grouped with 0, so it's never checked to keep 0.
+        let clusters = try SimilarPhotoGrouping.clusters(
             of: [fingerprint(0xFF00), fingerprint(0xFF00 ^ 0xF), fingerprint(0xFF00 ^ 0xFF)],
             maximumDistance: 4
         )
-        #expect(clusters == [[0, 1, 2]])
+        #expect(clusters == [[0, 1]])
+    }
+
+    @Test func groupsAreBuiltAroundTheBestPhoto() throws {
+        // The best photo (most pixels) is in the middle of the chain, so both ends join it.
+        let tmp = try TemporaryDirectory()
+        let candidates = ["a.png", "b.png", "c.png"].map {
+            SimilarPhotoCandidate(path: tmp.path($0).path, node: .leaf(name: $0, kind: .file, category: .images, flags: [], logicalSize: 1, allocatedSize: 1, modificationDate: nil), isHidden: false)
+        }
+        var criteria = SimilarPhotoCriteria()
+        criteria.similarity = .nearlyIdentical
+        let report = try SimilarPhotoReport(
+            resultID: UUID(), criteria: criteria, generatedAt: Date(), candidates: candidates,
+            outcome: SimilarPhotoOutcome(fingerprints: [fingerprint(0xFF00, 100, 100), fingerprint(0xFF00 ^ 0xF0, 400, 400), fingerprint(0xFF00 ^ 0xFF, 100, 100)])
+        )
+        #expect(report.groups.count == 1)
+        #expect(report.groups.first?.best.name == "b.png")
+        #expect(report.groups.first?.photos.count == 3)
+    }
+
+    @Test func groupingCanBeStopped() async {
+        let fingerprints = (0..<2_000).map { fingerprint(UInt64($0) &* 0x9E37_79B9_7F4A_7C15) }
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try SimilarPhotoGrouping.clusters(of: fingerprints, maximumDistance: 10)
+        }
+        await #expect(throws: CancellationError.self) { try await task.value }
+    }
+
+    @Test func removingAFolderRemovesThePhotosInIt() throws {
+        let paths = ["/p/Trip/a.png", "/p/Trip/b.png", "/p/Home/c.png", "/p/Home/d.png"]
+        let candidates = paths.map {
+            SimilarPhotoCandidate(path: $0, node: .leaf(name: ($0 as NSString).lastPathComponent, kind: .file, category: .images, flags: [], logicalSize: 1, allocatedSize: 1, modificationDate: nil), isHidden: false)
+        }
+        let (trip, home): (UInt64, UInt64) = (0xFFFF_0000_FFFF_0000, 0x0000_FFFF_0000_FFFF)
+        let report = try SimilarPhotoReport(
+            resultID: UUID(), criteria: SimilarPhotoCriteria(), generatedAt: Date(), candidates: candidates,
+            outcome: SimilarPhotoOutcome(fingerprints: [fingerprint(trip, 400, 400), fingerprint(trip ^ 1), fingerprint(home, 400, 400), fingerprint(home ^ 1)])
+        )
+        #expect(report.groups.count == 2)
+        let updated = report.removing(paths: ["/p/Trip"])
+        #expect(updated.groups.count == 1)
+        #expect(updated.groups.first?.best.path == "/p/Home/c.png")
+        #expect(report.removing(paths: ["/p/Tri"]).groups.count == 2, "A name that only starts the same isn't a parent folder")
     }
 
     @Test func featurelessImagesAreNeverGrouped() throws {
@@ -86,7 +130,7 @@ struct SimilarPhotoGroupingTests {
         let candidates = ["a.png", "b.png"].map {
             SimilarPhotoCandidate(path: tmp.path($0).path, node: .leaf(name: $0, kind: .file, category: .images, flags: [], logicalSize: 1, allocatedSize: 1, modificationDate: nil), isHidden: false)
         }
-        let report = SimilarPhotoReport(
+        let report = try SimilarPhotoReport(
             resultID: UUID(), criteria: SimilarPhotoCriteria(), generatedAt: Date(),
             candidates: candidates, outcome: SimilarPhotoOutcome(fingerprints: [fingerprint(0), fingerprint(0)])
         )
@@ -201,5 +245,25 @@ struct SimilarPhotosViewModelTests {
         model.itemsWereRemoved(Array(group.others.map(\.path)))
         #expect(model.report?.groups.isEmpty == true)
         #expect(selection.isEmpty)
+    }
+
+    @Test func aSearchStoppedByANewScanLeavesNoTrace() async throws {
+        let tmp = try TemporaryDirectory()
+        try writeImage(makeImage(.gradientWithDisk, width: 800, height: 600), "beach.png", in: tmp)
+        let result = try await scan(tmp.url)
+        let model = SimilarPhotosViewModel(selection: FileSelectionModel(), finder: SimilarPhotoFinder(), homeDirectory: tmp.path("home"))
+        var announcements: [String] = []
+        model.announce = { announcements.append($0) }
+        model.criteria.minimumSize = 1
+
+        model.start(for: result)
+        model.reset()
+        await model.waitForSearch()
+
+        guard case .idle = model.phase else {
+            Issue.record("The stopped search shouldn't show as cancelled or finished: \(model.phase)")
+            return
+        }
+        #expect(announcements.isEmpty)
     }
 }

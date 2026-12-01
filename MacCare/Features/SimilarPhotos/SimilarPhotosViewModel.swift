@@ -25,6 +25,8 @@ final class SimilarPhotosViewModel {
     /// Reports when a search ends, for VoiceOver.
     @ObservationIgnored var announce: (String) -> Void = { _ in }
     @ObservationIgnored private var searchTask: Task<Void, Never>?
+    /// Identifies the current search. A search that was replaced or reset never updates the phase.
+    @ObservationIgnored private var searchToken = UUID()
 
     init(selection: FileSelectionModel, finder: any SimilarPhotoFinding, homeDirectory: URL) {
         self.selection = selection
@@ -63,12 +65,14 @@ final class SimilarPhotosViewModel {
         let homeDirectory = homeDirectory
         let resultID = result.id
         selection.clear()
+        let token = UUID()
+        searchToken = token
         phase = .searching(resultID: resultID, SimilarPhotoProgress(done: 0, total: 0, currentName: ""))
 
         let (stream, continuation) = AsyncStream.makeStream(of: SimilarPhotoProgress.self, bufferingPolicy: .bufferingNewest(1))
         Task { [weak self] in
             for await progress in stream {
-                guard let self, case .searching(let id, _) = self.phase, id == resultID else { continue }
+                guard let self, self.searchToken == token, case .searching = self.phase else { continue }
                 self.phase = .searching(resultID: resultID, progress)
             }
         }
@@ -79,18 +83,21 @@ final class SimilarPhotosViewModel {
                 let candidates = try await criteria.buildCandidates(from: result, homeDirectory: homeDirectory)
                 let outcome = try await finder.fingerprints(of: candidates) { continuation.yield($0) }
                 let report = try await Self.makeReport(resultID: resultID, criteria: criteria, candidates: candidates, outcome: outcome)
-                guard let self else { return }
+                try Task.checkCancellation()
+                guard let self, self.searchToken == token else { return }
                 self.phase = .finished(report)
                 let groups = report.groups.count
                 self.announce(groups == 0
                     ? "Similar photo search finished. No similar photos found."
                     : "Similar photo search finished. \(groups.formatted()) \(groups == 1 ? "group" : "groups") found.")
             } catch is CancellationError {
-                self?.phase = .cancelled(resultID: resultID)
-                self?.announce("Similar photo search cancelled.")
+                guard let self, self.searchToken == token else { return }
+                self.phase = .cancelled(resultID: resultID)
+                self.announce("Similar photo search cancelled.")
             } catch {
-                self?.phase = .failed(resultID: resultID, message: error.localizedDescription)
-                self?.announce("Similar photo search failed.")
+                guard let self, self.searchToken == token else { return }
+                self.phase = .failed(resultID: resultID, message: error.localizedDescription)
+                self.announce("Similar photo search failed.")
             }
         }
     }
@@ -101,8 +108,7 @@ final class SimilarPhotosViewModel {
     private static func makeReport(
         resultID: UUID, criteria: SimilarPhotoCriteria, candidates: [SimilarPhotoCandidate], outcome: SimilarPhotoOutcome
     ) async throws -> SimilarPhotoReport {
-        try Task.checkCancellation()
-        return SimilarPhotoReport(resultID: resultID, criteria: criteria, generatedAt: Date(), candidates: candidates, outcome: outcome)
+        try SimilarPhotoReport(resultID: resultID, criteria: criteria, generatedAt: Date(), candidates: candidates, outcome: outcome)
     }
 
     func cancel() {
@@ -112,6 +118,7 @@ final class SimilarPhotosViewModel {
     /// Forgets results and stops any search, for example when a new scan starts.
     func reset() {
         searchTask?.cancel()
+        searchToken = UUID()
         phase = .idle
     }
 

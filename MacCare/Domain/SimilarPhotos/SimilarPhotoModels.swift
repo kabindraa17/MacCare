@@ -175,13 +175,15 @@ struct SimilarPhotoReport: Sendable {
         generatedAt: Date,
         candidates: [SimilarPhotoCandidate],
         outcome: SimilarPhotoOutcome
-    ) {
+    ) throws {
         var photos: [SimilarPhoto] = []
         for (candidate, fingerprint) in zip(candidates, outcome.fingerprints) {
             guard let fingerprint, !fingerprint.isFeatureless else { continue }
             photos.append(SimilarPhoto(path: candidate.path, node: candidate.node, isHidden: candidate.isHidden, fingerprint: fingerprint))
         }
-        let clusters = SimilarPhotoGrouping.clusters(of: photos.map(\.fingerprint), maximumDistance: criteria.similarity.maximumDistance)
+        // Best first, so each group is built around the photo it keeps.
+        photos.sort(by: SimilarPhoto.isBetter)
+        let clusters = try SimilarPhotoGrouping.clusters(of: photos.map(\.fingerprint), maximumDistance: criteria.similarity.maximumDistance)
         self.init(
             resultID: resultID,
             criteria: criteria,
@@ -201,12 +203,13 @@ struct SimilarPhotoReport: Sendable {
         self.unreadableCount = unreadableCount
     }
 
-    /// The report without `paths`, for example after they moved to the Trash. Groups left with
-    /// one photo are dropped.
+    /// The report without photos at or inside `paths`, for example after they or their folder
+    /// moved to the Trash. Groups left with one photo are dropped.
     func removing(paths: some Sequence<String>) -> SimilarPhotoReport {
         let removed = Set(paths)
+        guard !removed.isEmpty else { return self }
         let remaining = groups.compactMap { group -> SimilarPhotoGroup? in
-            let photos = group.photos.filter { !removed.contains($0.path) }
+            let photos = group.photos.filter { !PathNormalizer.isAtOrInside($0.path, anyOf: removed) }
             return photos.count > 1 ? SimilarPhotoGroup(photos: photos) : nil
         }
         return SimilarPhotoReport(
@@ -216,34 +219,33 @@ struct SimilarPhotoReport: Sendable {
     }
 }
 
-/// Groups fingerprints that are within `maximumDistance` of each other, directly or through a
-/// chain of alike photos, as with a burst of shots.
+/// Groups photos around the one each group keeps. Every photo in a group is within
+/// `maximumDistance` of the group's first photo, so "Check All but the Best" only ever checks
+/// photos that look like the one kept. Chains aren't followed: in a slowly changing series, the
+/// first and last shots can look nothing alike.
 enum SimilarPhotoGrouping {
-    /// Indexes into `fingerprints`, one array per group of two or more, each in ascending order.
-    static func clusters(of fingerprints: [ImageFingerprint], maximumDistance: Int) -> [[Int]] {
-        var parent = Array(fingerprints.indices)
-
-        func root(_ index: Int) -> Int {
-            var index = index
-            while parent[index] != index {
-                parent[index] = parent[parent[index]]
-                index = parent[index]
+    /// Indexes into `fingerprints`, which must be ordered best first. One array per group of two
+    /// or more, starting with the best photo, in ascending order. Can be stopped.
+    static func clusters(of fingerprints: [ImageFingerprint], maximumDistance: Int) throws -> [[Int]] {
+        let hashes = fingerprints.map(\.hash)
+        var remaining = Array(fingerprints.indices)
+        var clusters: [[Int]] = []
+        var position = 0
+        while position < remaining.count {
+            try Task.checkCancellation()
+            let leader = remaining[position]
+            let hash = hashes[leader]
+            var members = [leader]
+            for other in remaining[(position + 1)...] where (hash ^ hashes[other]).nonzeroBitCount <= maximumDistance {
+                members.append(other)
             }
-            return index
-        }
-
-        for first in fingerprints.indices {
-            for second in fingerprints.indices where second > first {
-                guard fingerprints[first].distance(to: fingerprints[second]) <= maximumDistance else { continue }
-                let (a, b) = (root(first), root(second))
-                if a != b { parent[max(a, b)] = min(a, b) }
+            if members.count > 1 {
+                clusters.append(members)
+                let claimed = Set(members.dropFirst())
+                remaining.removeAll { claimed.contains($0) }
             }
+            position += 1
         }
-
-        var members: [Int: [Int]] = [:]
-        for index in fingerprints.indices {
-            members[root(index), default: []].append(index)
-        }
-        return members.values.filter { $0.count > 1 }.sorted { $0[0] < $1[0] }
+        return clusters
     }
 }

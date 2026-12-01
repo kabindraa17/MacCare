@@ -71,6 +71,14 @@ struct CleanupRule: Identifiable, Sendable {
     /// The item's name is an app's bundle identifier, as with per-app cache folders.
     var itemNameIsBundleID = false
     var rateItem: (@Sendable (String) -> ItemRating)?
+    /// Items changed more recently than this may still be in use, so they're rated more carefully.
+    var recentChange: RecentChange?
+
+    struct RecentChange: Sendable {
+        let within: TimeInterval
+        let safety: CleanupSafety
+        let note: String
+    }
 
     func admits(_ node: FileNode) -> Bool {
         guard node.kind != .symlink, kinds.contains(node.kind), !excludedNames.contains(node.name) else { return false }
@@ -162,19 +170,21 @@ enum CleanupRuleSet {
             title: "Incomplete Downloads",
             tool: nil,
             systemImage: "arrow.down.circle.dotted",
-            explanation: "Downloads that stopped before they finished. Browsers can't open them, and resuming usually means starting the download again.",
-            safety: .safe,
+            explanation: "Downloads that stopped before they finished. Browsers can't open them, and resuming usually means starting the download again. A download that's still running looks the same, so check that your browser has finished.",
+            safety: .review,
             location: .inside(["Downloads"]),
             kinds: [.file, .directory, .package],
-            extensions: ["download", "crdownload", "part", "partial", "opdownload"]
+            extensions: ["download", "crdownload", "part", "partial", "opdownload"],
+            appBundleIDs: ["com.apple.Safari", "com.google.Chrome", "org.mozilla.firefox", "com.microsoft.edgemac", "com.operasoftware.Opera", "com.brave.Browser"],
+            recentChange: .init(within: 86_400, safety: .caution, note: "Changed in the last day. It may still be downloading.")
         ),
         CleanupRule(
             id: "junk.mailDownloads",
             title: "Mail Attachment Copies",
             tool: "Mail",
             systemImage: "paperclip",
-            explanation: "Copies Mail saves when you open or Quick Look an attachment. The originals stay in your email, so Mail makes a new copy the next time you open one.",
-            safety: .safe,
+            explanation: "Copies Mail saves when you open or Quick Look an attachment. Mail makes a new copy from the email the next time you open one. If you edited an attachment after opening it from Mail, your changes are saved only here, so keep anything you changed.",
+            safety: .review,
             location: .inside(["Library/Containers/com.apple.mail/Data/Library/Mail Downloads"]),
             appBundleIDs: ["com.apple.mail"]
         ),

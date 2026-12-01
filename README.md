@@ -81,16 +81,18 @@ MacCare/
   one module, and MacCare warns when an app that uses the items is running. Project folders such as
   `node_modules` or `build` are listed only next to their project file (`package.json`,
   `pubspec.yaml`, `build.gradle`, …), and never inside Library, hidden folders, apps or other
-  dependencies.
+  dependencies. Unfinished downloads are rated Review, or Caution if they changed in the last day,
+  since a download still running looks the same.
 - Smart Care combines the Smart Junk Cleaner, Developer Cleanup and Large & Old Files on one
   screen for the latest scan. Items rated Safe are checked for you once per scan; everything else,
   including large files, stays unchecked until you choose. Cleaning uses the same review and cleanup
   engine as every other module.
-- Similar Photos reads a small preview of each image with ImageIO and reduces it to a 64-bit
+- Similar Photos makes a small thumbnail of each image with ImageIO (from the image itself, never
+  an embedded preview, which can be letterboxed or out of date) and reduces it to a 64-bit
   difference hash, so resized, recompressed and slightly edited versions of a photo hash alike.
-  Photos whose hashes differ in only a few bits are grouped, and the highest-resolution photo in each
-  group is marked as the one to keep. Nothing is checked automatically, and photos inside a Photos
-  library are never included.
+  Each group is built around its highest-resolution photo, the one to keep, and every other photo
+  in it differs from that one in only a few bits, so chains of gradually changing shots are never
+  merged. Nothing is checked automatically, and photos inside a Photos library are never included.
 - The Duplicate Finder groups files from the scan by size, rules out most of them by comparing a
   sample from the start and end of each file, then confirms the rest with a full SHA-256 of their
   contents. Hashing runs in parallel in the background and can be stopped. Files that changed since

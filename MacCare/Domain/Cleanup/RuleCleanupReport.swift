@@ -86,7 +86,7 @@ struct RuleCleanupReport: Sendable {
         now: Date = Date()
     ) throws -> RuleCleanupReport {
         let homePath = PathNormalizer.normalizedPath(homeDirectory)
-        var builder = Builder(result: result, homePath: homePath)
+        var builder = Builder(result: result, homePath: homePath, now: now)
         builder.claimed = Set(claimedElsewhere.flatMap(\.anchoredPaths).map { builder.absolute($0) })
 
         for rule in rules {
@@ -131,14 +131,16 @@ private struct Builder {
     let result: ScanResult
     let rootPath: String
     let homePath: String
+    let now: Date
     var claimed: Set<String> = []
     private var itemsByRule: [String: [RuleCleanupReport.Item]] = [:]
     private var paths = Set<String>()
 
-    init(result: ScanResult, homePath: String) {
+    init(result: ScanResult, homePath: String, now: Date) {
         self.result = result
         rootPath = result.rootURL.path
         self.homePath = homePath
+        self.now = now
     }
 
     func absolute(_ homeRelative: String) -> String {
@@ -193,10 +195,21 @@ private struct Builder {
             safety = rating
             note = reason
         }
+        if let recent = rule.recentChange, recent.safety > safety,
+           Self.newestChange(in: node) > now.addingTimeInterval(-recent.within) {
+            safety = recent.safety
+            note = recent.note
+        }
         let appIDs = rule.appBundleIDs + (rule.itemNameIsBundleID ? [node.name] : [])
         itemsByRule[rule.id, default: []].append(RuleCleanupReport.Item(
             node: node, path: path, ruleID: rule.id, safety: safety, note: note, appBundleIDs: appIDs, isHidden: isHidden
         ))
+    }
+
+    /// The latest modification date in `node` and everything inside it. A Safari download is a
+    /// package whose own date doesn't change while the file inside it grows.
+    private static func newestChange(in node: FileNode) -> Date {
+        node.children.reduce(node.sortDate) { max($0, newestChange(in: $1)) }
     }
 
     /// One walk over the scan's ordinary folders, looking for project folders. Never enters the

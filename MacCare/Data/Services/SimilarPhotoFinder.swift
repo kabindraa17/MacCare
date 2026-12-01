@@ -11,9 +11,13 @@ protocol SimilarPhotoFinding: Sendable {
     ) async throws -> SimilarPhotoOutcome
 }
 
-/// Fingerprints images with a difference hash of a small thumbnail. ImageIO reads only as much of
-/// each file as it needs for the thumbnail (often an embedded preview), so this is quick even for
-/// large photos, and it understands every format macOS does, including HEIC and RAW.
+/// Fingerprints images with a difference hash of a small thumbnail. It understands every format
+/// macOS does, including HEIC and RAW.
+///
+/// The thumbnail is always made from the image itself, never from a preview embedded in the
+/// file: camera previews are often letterboxed, and editors don't always update them, which would
+/// make different photos look alike. ImageIO decodes JPEG and HEIC at reduced size, so they're
+/// quick; RAW files are fully decoded and take longer.
 struct SimilarPhotoFinder: SimilarPhotoFinding {
     /// How many images are read at once.
     var concurrency = 4

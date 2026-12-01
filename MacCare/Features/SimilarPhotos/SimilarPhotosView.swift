@@ -130,13 +130,23 @@ private struct SearchProgressView: View {
         VStack(spacing: 16) {
             Text("Comparing Photos…")
                 .font(.title3.weight(.semibold))
-            ProgressView(value: progress.fraction) {
-                Text("\(progress.done.formatted()) of \(progress.total.formatted()) images")
-                    .monospacedDigit()
-            } currentValueLabel: {
-                Text(progress.currentName)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+            Group {
+                if progress.total > 0, progress.done >= progress.total {
+                    // Every image is read; grouping them can take a moment for large collections.
+                    ProgressView {
+                        Text("Grouping \(progress.total.formatted()) images…")
+                            .monospacedDigit()
+                    }
+                } else {
+                    ProgressView(value: progress.fraction) {
+                        Text("\(progress.done.formatted()) of \(progress.total.formatted()) images")
+                            .monospacedDigit()
+                    } currentValueLabel: {
+                        Text(progress.currentName)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                }
             }
             .frame(maxWidth: 460)
             Button("Stop", role: .cancel, action: onStop)

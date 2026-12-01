@@ -95,6 +95,7 @@ private struct SmartCareResultsView: View {
 
                 if !report.largeFiles.isEmpty {
                     LargeFilesCard(report: report, selection: operations.selection) {
+                        appState.largeFiles.criteria = SmartCareReport.largeFileCriteria
                         appState.selection = .largeOldFiles
                     }
                 }
@@ -274,7 +275,7 @@ private struct LargeFilesCard: View {
                     .padding(.vertical, 6)
                 }
                 if report.largeFileCount > report.largeFiles.count {
-                    Text("And \((report.largeFileCount - report.largeFiles.count).formatted()) more in Large & Old Files.")
+                    Text("The \(report.largeFiles.count.formatted()) largest of \(report.largeFileCount.formatted()). Show All lists the rest, along with large junk and developer files.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .padding(.top, 6)

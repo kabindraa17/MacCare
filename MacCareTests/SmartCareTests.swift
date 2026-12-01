@@ -119,12 +119,32 @@ struct SmartCareReportTests {
         #expect(item("movie.mp4.crdownload")?.ruleID == "junk.incompleteDownloads")
         #expect(item("report.pdf.download")?.ruleID == "junk.incompleteDownloads")
         #expect(item("Setup.dmg")?.ruleID == "junk.installers")
+        #expect(item("movie.mp4.crdownload")?.appBundleIDs.contains("com.google.Chrome") == true, "A running browser is mentioned in the review")
+    }
+
+    @Test func downloadsChangedInTheLastDayNeedCaution() throws {
+        let old = now.addingTimeInterval(-3 * 86_400)
+        func dated(_ name: String, _ date: Date) -> FileNode {
+            .leaf(name: name, kind: .file, category: .other, flags: [], logicalSize: 1_000, allocatedSize: 1_000, modificationDate: date)
+        }
+        // Safari's package keeps its own date while the file inside it grows.
+        let safari = FileNode.container(name: "live.zip.download", kind: .package, category: .other, flags: [], modificationDate: old, children: [dated("live.zip", now)])
+        let tree = folder("test", [folder("Downloads", [dated("stalled.mp4.crdownload", old), dated("running.mp4.crdownload", now), safari])])
+        let report = try SmartCareReport.make(result: result(tree), homeDirectory: home, now: now)
+        func rated(_ name: String) -> RuleCleanupReport.Item? { report.ruleItems.first { $0.name == name } }
+
+        #expect(rated("stalled.mp4.crdownload")?.safety == .review)
+        #expect(rated("running.mp4.crdownload")?.safety == .caution)
+        #expect(rated("running.mp4.crdownload")?.note?.contains("still be downloading") == true)
+        #expect(rated("live.zip.download")?.safety == .caution)
+        #expect(report.recommendedItems.isEmpty, "Unfinished downloads are never checked automatically")
     }
 
     @Test func findsMailAttachmentCopies() {
         let attachment = item("5F1A")
         #expect(attachment?.ruleID == "junk.mailDownloads")
-        #expect(attachment?.safety == .safe)
+        #expect(attachment?.safety == .review, "Edits to an opened attachment are saved only here")
+        #expect(!report.recommendedItems.contains { $0.name == "5F1A" })
         #expect(attachment?.appBundleIDs.contains("com.apple.mail") == true)
     }
 
