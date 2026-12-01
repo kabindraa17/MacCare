@@ -67,3 +67,20 @@ protocol FileActionsPerforming {
     func openContainingFolder(_ url: URL) -> Bool
     func copyPaths(_ urls: [URL])
 }
+
+/// Finds files with identical contents. Implementations read file contents, must run off the main
+/// actor, honor task cancellation, and leave out any file that changes while it's being compared.
+protocol DuplicateFinding: Sendable {
+    /// - Parameter sizeGroups: Files grouped by size. Only files in the same group are compared.
+    func findDuplicates(
+        in sizeGroups: [[DuplicateCandidate]],
+        progress: @escaping @Sendable (DuplicateSearchProgress) -> Void
+    ) async throws -> DuplicateSearchOutcome
+}
+
+/// Reports which apps are running, so cleanup can warn before removing a running app's files.
+@MainActor
+protocol RunningApplicationsProviding {
+    /// Names of running apps, keyed by bundle identifier.
+    func runningApplications() -> [String: String]
+}

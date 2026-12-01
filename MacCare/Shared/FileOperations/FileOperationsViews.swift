@@ -74,6 +74,8 @@ struct SelectionBar: View {
 struct FileContextMenu<Extra: View>: View {
     let items: [SelectedItem]
     let operations: FileOperationsModel
+    /// False when the feature offers its own Check and Uncheck actions through `extra`.
+    var showsCheckActions = true
     @ViewBuilder var extra: Extra
 
     var body: some View {
@@ -95,13 +97,15 @@ struct FileContextMenu<Extra: View>: View {
             Button("Get Info") { operations.showInfo(single.url) }
         }
         Divider()
-        let allChecked = items.allSatisfy { operations.selection.isSelected($0.path) }
-        if allChecked {
-            Button("Uncheck") { operations.selection.deselect(paths: items.map(\.path)) }
-        } else {
-            Button("Check") { operations.selection.select(items) }
+        if showsCheckActions {
+            let allChecked = items.allSatisfy { operations.selection.isSelected($0.path) }
+            if allChecked {
+                Button("Uncheck") { operations.selection.deselect(paths: items.map(\.path)) }
+            } else {
+                Button("Check") { operations.selection.select(items) }
+            }
+            Divider()
         }
-        Divider()
         Button("Move to Trash…", role: .destructive) { operations.reviewTrash(items) }
     }
 }

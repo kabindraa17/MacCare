@@ -15,6 +15,10 @@ final class DependencyContainer {
     let cleanupEngine: any FileCleaning
     let fileActions: any FileActionsPerforming
     let folderPicker: any FolderPicking
+    let duplicateFinder: any DuplicateFinding
+    let runningApplications: any RunningApplicationsProviding
+    /// The user's home folder, where cleanup rules look for caches, logs and developer files.
+    let homeDirectory: URL
 
     init(
         scanner: any FileSystemScanning,
@@ -28,7 +32,10 @@ final class DependencyContainer {
         metadataReader: any FileMetadataReading,
         cleanupEngine: any FileCleaning,
         fileActions: any FileActionsPerforming,
-        folderPicker: any FolderPicking
+        folderPicker: any FolderPicking,
+        duplicateFinder: any DuplicateFinding = DuplicateFinder(),
+        runningApplications: any RunningApplicationsProviding = WorkspaceRunningApplications(),
+        homeDirectory: URL = SystemPaths.realHomeDirectory
     ) {
         self.scanner = scanner
         self.volumeInfo = volumeInfo
@@ -42,6 +49,9 @@ final class DependencyContainer {
         self.cleanupEngine = cleanupEngine
         self.fileActions = fileActions
         self.folderPicker = folderPicker
+        self.duplicateFinder = duplicateFinder
+        self.runningApplications = runningApplications
+        self.homeDirectory = homeDirectory
     }
 
     var scanLocationUseCase: ScanLocationUseCase {

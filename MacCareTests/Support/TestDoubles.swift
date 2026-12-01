@@ -67,3 +67,13 @@ func selectedItem(at url: URL) throws -> SelectedItem {
     let item = FileSystemBrowser.makeItem(url: url, values: values)
     return SelectedItem(item: item, measuredFolderSize: item.isContainer ? 0 : nil)
 }
+
+/// Reports a fixed set of running apps.
+@MainActor
+final class FakeRunningApplications: RunningApplicationsProviding {
+    var apps: [String: String]
+
+    init(_ apps: [String: String] = [:]) { self.apps = apps }
+
+    func runningApplications() -> [String: String] { apps }
+}

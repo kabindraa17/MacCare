@@ -37,6 +37,12 @@ struct RootView: View {
             FileBrowserView()
         case .largeOldFiles:
             LargeOldFilesView()
+        case .duplicates:
+            DuplicatesView()
+        case .smartJunk:
+            RuleCleanupView(module: .junk)
+        case .developerCleanup:
+            RuleCleanupView(module: .developer)
         case .settings:
             SettingsView()
         default:
@@ -67,7 +73,7 @@ private struct SidebarView: View {
         HStack {
             Label(item.title, systemImage: item.systemImage)
             Spacer()
-            if (item == .storageAnalyzer || item == .largeOldFiles) && isScanning {
+            if item.usesScanResults && isScanning {
                 ProgressView()
                     .controlSize(.small)
                     .accessibilityLabel("Scanning")
