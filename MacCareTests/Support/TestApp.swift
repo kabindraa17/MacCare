@@ -66,11 +66,14 @@ actor TestAppLocations: ScanLocationRepository {
     }
 }
 
-/// Scan summaries in memory.
+/// Scan summaries in memory. Saving a summary again replaces it, as the file repository does.
 actor TestAppSummaries: ScanSummaryRepository {
     private var saved: [ScanSummary] = []
     func loadRecent() -> [ScanSummary] { saved }
-    func save(_ summary: ScanSummary) { saved.insert(summary, at: 0) }
+    func save(_ summary: ScanSummary) {
+        saved.removeAll { $0.id == summary.id }
+        saved.insert(summary, at: 0)
+    }
 }
 
 /// A folder picker that's always cancelled.

@@ -2,13 +2,17 @@ import Foundation
 
 /// Keeps the newest few folder snapshots of each scan location in a JSON file.
 actor FileFolderSnapshotRepository: FolderSnapshotRepository {
+    /// How many snapshots of each location are kept, and how many in all.
+    static let defaultPerLocation = 3
+    static let defaultMaxStored = 30
+
     private let store: JSONFileStore<[FolderSnapshot]>
     private let perLocation: Int
     private let maxStored: Int
     private var cache: [FolderSnapshot]?
 
     /// Keeps `perLocation` snapshots of each location, and `maxStored` in all.
-    init(storeURL: URL, perLocation: Int = 3, maxStored: Int = 30) {
+    init(storeURL: URL, perLocation: Int = defaultPerLocation, maxStored: Int = defaultMaxStored) {
         store = JSONFileStore(fileURL: storeURL)
         self.perLocation = perLocation
         self.maxStored = maxStored
@@ -48,9 +52,20 @@ actor FileFolderSnapshotRepository: FolderSnapshotRepository {
     }
 }
 
-/// Keeps folder snapshots in memory only. Used by tests and wherever nothing should be written.
+/// Keeps folder snapshots in memory only, with the same limits as the file repository. Used by
+/// tests and wherever nothing should be written.
 actor InMemoryFolderSnapshotRepository: FolderSnapshotRepository {
     private var snapshots: [FolderSnapshot] = []
+    private let perLocation: Int
+    private let maxStored: Int
+
+    init(
+        perLocation: Int = FileFolderSnapshotRepository.defaultPerLocation,
+        maxStored: Int = FileFolderSnapshotRepository.defaultMaxStored
+    ) {
+        self.perLocation = perLocation
+        self.maxStored = maxStored
+    }
 
     func snapshots(for locationID: UUID) -> [FolderSnapshot] {
         snapshots.filter { $0.locationID == locationID }
@@ -59,6 +74,6 @@ actor InMemoryFolderSnapshotRepository: FolderSnapshotRepository {
     func save(_ snapshot: FolderSnapshot) {
         snapshots.removeAll { $0.id == snapshot.id }
         snapshots.insert(snapshot, at: 0)
-        snapshots = FileFolderSnapshotRepository.trimmed(snapshots, perLocation: 3, maxStored: 30)
+        snapshots = FileFolderSnapshotRepository.trimmed(snapshots, perLocation: perLocation, maxStored: maxStored)
     }
 }

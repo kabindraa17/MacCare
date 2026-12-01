@@ -6,6 +6,8 @@ import Foundation
 /// folder, so a snapshot of a whole Home folder stays small. A folder missing from a snapshot was
 /// smaller than that, or didn't exist. Packages, such as apps and photo libraries, are kept as
 /// single items, as everywhere else in MacCare.
+///
+/// Snapshots are decoded leniently, so adding a field never invalidates a saved file.
 struct FolderSnapshot: Codable, Sendable, Equatable, Identifiable {
     static let defaultMinimumSize: Int64 = 10_000_000
     static let defaultMaxDepth = 4
@@ -17,10 +19,19 @@ struct FolderSnapshot: Codable, Sendable, Equatable, Identifiable {
     let scannedAt: Date
     let totalSize: Int64
     /// Scan settings that change what's counted. Comparing scans made with different settings
-    /// shows changes that come from the settings, not the disk.
+    /// shows changes that come from the settings, not the disk. Only exclusions inside the
+    /// scanned folder are kept, since others can't affect it.
     let includesHiddenFiles: Bool
     let excludedPaths: [String]
+    /// How the snapshot was taken. Snapshots taken differently aren't compared as like for like.
     let minimumSize: Int64
+    let maxDepth: Int
+    /// Folders MacCare couldn't read in this scan, relative to the scanned folder. Their size was
+    /// counted as zero, so a folder readable in one scan and not the other looks like it changed.
+    let unreadablePaths: [String]
+    /// Every unreadable folder is in `unreadablePaths`. The scanner keeps details of a limited
+    /// number of problems, so with many the list is incomplete.
+    let isUnreadableListComplete: Bool
     /// Allocated size of each kept folder, by path relative to the scanned folder ("Library/Caches").
     let folders: [String: Int64]
 
@@ -36,8 +47,19 @@ struct FolderSnapshot: Codable, Sendable, Equatable, Identifiable {
         scannedAt = result.startedAt
         totalSize = result.root.allocatedSize
         includesHiddenFiles = result.options.includeHiddenFiles
-        excludedPaths = result.options.excludedPaths.sorted()
+        let rootPath = result.rootURL.path
+        excludedPaths = result.options.excludedPaths
+            .filter { $0 == rootPath || PathNormalizer.isDescendant($0, of: rootPath) }
+            .map { Self.relative($0, to: rootPath) }
+            .sorted()
         self.minimumSize = minimumSize
+        self.maxDepth = maxDepth
+        unreadablePaths = Array(Set(result.issues
+            .filter { $0.kind == .permissionDenied || $0.kind == .other }
+            .filter { PathNormalizer.isDescendant($0.path, of: rootPath) }
+            .map { Self.relative($0.path, to: rootPath) }
+        )).sorted()
+        isUnreadableListComplete = result.issues.count >= result.totalIssueCount
 
         var folders: [String: Int64] = [:]
         func visit(_ node: FileNode, path: String, depth: Int) {
@@ -52,13 +74,42 @@ struct FolderSnapshot: Codable, Sendable, Equatable, Identifiable {
         visit(result.root, path: "", depth: 1)
         self.folders = folders
     }
+
+    private static func relative(_ path: String, to root: String) -> String {
+        if path == root { return "" }
+        return String(root == "/" ? path.dropFirst() : path.dropFirst(root.count + 1))
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, locationID, rootName, scannedAt, totalSize, includesHiddenFiles, excludedPaths
+        case minimumSize, maxDepth, unreadablePaths, isUnreadableListComplete, folders
+    }
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        locationID = try container.decodeIfPresent(UUID.self, forKey: .locationID)
+        rootName = try container.decode(String.self, forKey: .rootName)
+        scannedAt = try container.decode(Date.self, forKey: .scannedAt)
+        totalSize = try container.decode(Int64.self, forKey: .totalSize)
+        folders = try container.decode([String: Int64].self, forKey: .folders)
+        includesHiddenFiles = (try? container.decodeIfPresent(Bool.self, forKey: .includesHiddenFiles)) ?? true
+        excludedPaths = (try? container.decodeIfPresent([String].self, forKey: .excludedPaths)) ?? []
+        minimumSize = (try? container.decodeIfPresent(Int64.self, forKey: .minimumSize)) ?? Self.defaultMinimumSize
+        maxDepth = (try? container.decodeIfPresent(Int.self, forKey: .maxDepth)) ?? Self.defaultMaxDepth
+        unreadablePaths = (try? container.decodeIfPresent([String].self, forKey: .unreadablePaths)) ?? []
+        // An older snapshot didn't record what it couldn't read, so it can't vouch for it.
+        isUnreadableListComplete = (try? container.decodeIfPresent(Bool.self, forKey: .isUnreadableListComplete)) ?? false
+    }
 }
 
 /// What changed between two scans of the same folder.
 ///
 /// Folders that grew or shrank by at least `threshold` are listed, biggest change first. When one
 /// subfolder accounts for most of a folder's change, that subfolder is listed instead, so the list
-/// points at where the space went ("Library/Developer/Xcode") rather than at a broad parent.
+/// points at where the space went rather than at a broad parent. Folders whose own change is
+/// small are still looked into, so growth in one subfolder and an equal shrink in another are
+/// both listed instead of cancelling out.
 struct ScanComparison: Equatable, Sendable {
     static let defaultThreshold: Int64 = 100_000_000
     /// A subfolder accounting for at least this share of its parent's change is listed instead.
@@ -76,6 +127,9 @@ struct ScanComparison: Equatable, Sendable {
         let delta: Int64
         /// Subfolders where most of the change happened, biggest first, by name.
         let mainParts: [String]
+        /// MacCare could read part of this folder in one scan but not the other, so some or all of
+        /// the change may come from that rather than from the disk.
+        var readabilityChanged = false
 
         var id: String { path }
         var name: String { (path as NSString).lastPathComponent }
@@ -96,7 +150,8 @@ struct ScanComparison: Equatable, Sendable {
     let totalAfter: Int64
     /// Biggest change first, whether it grew or shrank.
     let changes: [Change]
-    /// Both scans counted the same things. When false, some changes may come from changed settings.
+    /// Both scans counted the same things the same way. When false, some changes may come from
+    /// changed settings.
     let isLikeForLike: Bool
     let threshold: Int64
 
@@ -112,6 +167,8 @@ struct ScanComparison: Equatable, Sendable {
         totalAfter = current.totalSize
         isLikeForLike = previous.includesHiddenFiles == current.includesHiddenFiles
             && previous.excludedPaths == current.excludedPaths
+            && previous.minimumSize == current.minimumSize
+            && previous.maxDepth == current.maxDepth
         self.threshold = threshold
 
         // Every folder in either snapshot, by its parent, so children are easy to find.
@@ -130,13 +187,21 @@ struct ScanComparison: Equatable, Sendable {
                 .sorted { Self.isListedBefore($0, $1) }
         }
 
+        // Folders readable in only one of the scans. When either scan couldn't list them all,
+        // any folder may be affected, but only folders inside a known one are flagged.
+        let unreadableChanged = Set(previous.unreadablePaths).symmetricDifference(current.unreadablePaths)
+        func readabilityChanged(_ path: String) -> Bool {
+            unreadableChanged.contains { $0 == path || $0.hasPrefix(path + "/") || path.hasPrefix($0 + "/") }
+        }
+
         var changes: [Change] = []
-        for top in childrenByParent[""] ?? [] {
-            var path = top
-            var change = delta(path)
-            guard abs(change) >= threshold else { continue }
-            // Follow a subfolder down while it accounts for most of the change.
+        func report(_ start: String, _ startDelta: Int64) {
+            var path = start
+            var change = startDelta
+            // Follow a subfolder down while it accounts for most of the change, and is itself big
+            // enough to list.
             while let biggest = sameSignChildren(of: path, as: change).first,
+                  abs(biggest.delta) >= threshold,
                   Double(abs(biggest.delta)) >= Double(abs(change)) * Self.drillDownShare {
                 path = biggest.path
                 change = biggest.delta
@@ -147,9 +212,21 @@ struct ScanComparison: Equatable, Sendable {
                 .map { ($0.path as NSString).lastPathComponent }
             changes.append(Change(
                 path: path, before: previous.folders[path], after: current.folders[path],
-                delta: change, mainParts: Array(parts)
+                delta: change, mainParts: Array(parts), readabilityChanged: readabilityChanged(path)
             ))
         }
+        func look(into parent: String) {
+            for child in childrenByParent[parent] ?? [] {
+                let change = delta(child)
+                if abs(change) >= threshold {
+                    report(child, change)
+                } else {
+                    // A small net change can hide growth and shrinking that cancel out inside.
+                    look(into: child)
+                }
+            }
+        }
+        look(into: "")
         self.changes = changes.sorted { Self.isListedBefore(($0.path, $0.delta), ($1.path, $1.delta)) }
     }
 
@@ -158,9 +235,10 @@ struct ScanComparison: Equatable, Sendable {
         abs(a.delta) != abs(b.delta) ? abs(a.delta) > abs(b.delta) : a.path < b.path
     }
 
-    /// One sentence about the biggest growth, for notifications. `nil` when nothing grew enough.
+    /// One sentence about the biggest growth, for notifications. `nil` when nothing grew enough,
+    /// or the growth may come from settings or from folders MacCare couldn't read before.
     func growthSentence() -> String? {
-        guard isLikeForLike, let biggest = grew.first else { return nil }
+        guard isLikeForLike, let biggest = grew.first(where: { !$0.readabilityChanged }) else { return nil }
         let when = since.formatted(.relative(presentation: .named))
         return "Since the scan \(when), \(biggest.path) grew \(biggest.delta.formattedBytes)."
     }

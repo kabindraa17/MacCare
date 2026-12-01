@@ -9,6 +9,10 @@ struct ScanChangesCard: View {
     var canShowInAnalyzer = false
     var onShowInAnalyzer: (ScanComparison.Change) -> Void = { _ in }
     var onShowInFinder: (ScanComparison.Change) -> Void = { _ in }
+    @State private var showsAll = false
+
+    /// How many changes are listed before "Show All".
+    static let collapsedCount = 6
 
     var body: some View {
         Card(title: "Changes Since Last Scan", systemImage: "arrow.left.arrow.right") {
@@ -39,7 +43,7 @@ struct ScanChangesCard: View {
                     .foregroundStyle(.secondary)
             } else {
                 VStack(spacing: 8) {
-                    ForEach(comparison.changes.prefix(6)) { change in
+                    ForEach(showsAll ? comparison.changes : Array(comparison.changes.prefix(Self.collapsedCount))) { change in
                         ChangeRow(
                             change: change,
                             canShowInAnalyzer: canShowInAnalyzer,
@@ -47,6 +51,15 @@ struct ScanChangesCard: View {
                             onShowInFinder: { onShowInFinder(change) }
                         )
                     }
+                }
+                if comparison.changes.count > Self.collapsedCount {
+                    let hidden = comparison.changes.count - Self.collapsedCount
+                    Button(showsAll ? "Show Fewer" : "Show All \(comparison.changes.count.formatted()) Changes") {
+                        showsAll.toggle()
+                    }
+                    .buttonStyle(.link)
+                    .accessibilityHint(showsAll ? "Lists the \(Self.collapsedCount) biggest changes" : "\(hidden.formatted()) more \(hidden == 1 ? "change isn't" : "changes aren't") listed")
+                    .accessibilityIdentifier("scanChanges.showAll")
                 }
             }
 
@@ -110,7 +123,7 @@ private struct ChangeRow: View {
                     Text(detail)
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                        .lineLimit(2)
+                        .lineLimit(3)
                 }
             }
             Spacer()
@@ -133,11 +146,13 @@ private struct ChangeRow: View {
         var parts: [String] = []
         if let parent = change.parentPath { parts.append("In \(parent)") }
         if !change.mainParts.isEmpty { parts.append("Mostly \(change.mainParts.joined(separator: ", "))") }
+        if change.readabilityChanged { parts.append("MacCare could read more or less of it in one scan, which may account for the change") }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     private var accessibilityText: String {
         "\(change.name) \(change.grew ? "grew" : "shrank") \(abs(change.delta).formattedBytes)"
             + (change.parentPath.map { ", in \($0)" } ?? "")
+            + (change.readabilityChanged ? ". MacCare could read more or less of it in one scan" : "")
     }
 }

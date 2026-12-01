@@ -18,6 +18,8 @@ final class ScanSessionModel {
     private(set) var recentSummaries: [ScanSummary] = []
     /// What changed between the latest scan and the previous scan of the same folder.
     private(set) var comparison: ScanComparison?
+    /// The previous scan's folder sizes, so the comparison can be redone after a cleanup.
+    @ObservationIgnored private var comparisonBase: FolderSnapshot?
     var options = ScanOptions()
     /// Reports when a scan ends, for VoiceOver.
     @ObservationIgnored var announce: (String) -> Void = { _ in }
@@ -67,7 +69,10 @@ final class ScanSessionModel {
         guard let snapshots, let latest = lastSummary, let locationID = latest.locationID else { return }
         do {
             let saved = try await snapshots.snapshots(for: locationID)
-            guard saved.count >= 2, saved[0].id == latest.id else { return }
+            // The snapshot must match the summary as it is now, including any cleanups since the
+            // scan, or the card would disagree with the rest of the Dashboard.
+            guard saved.count >= 2, saved[0].id == latest.id, saved[0].totalSize == latest.allocatedSize else { return }
+            comparisonBase = saved[1]
             comparison = ScanComparison(previous: saved[1], current: saved[0])
         } catch {
             // Comparisons are a nice-to-have; the Dashboard says it has nothing to compare.
@@ -96,6 +101,7 @@ final class ScanSessionModel {
                 guard let self else { return }
                 self.phase = .completed(location, outcome.result)
                 self.comparison = outcome.comparison
+                self.comparisonBase = outcome.previousSnapshot
                 let root = outcome.result.root
                 self.announce("Scan of \(location.displayName) finished. \(root.fileCount.formatted()) \(root.fileCount == 1 ? "file" : "files"), \(root.allocatedSize.formattedBytes).")
                 self.recentSummaries.removeAll { $0.id == outcome.summary.id }
@@ -125,13 +131,25 @@ final class ScanSessionModel {
         if let index = recentSummaries.firstIndex(where: { $0.id == summary.id }) {
             recentSummaries[index] = summary
         }
+        // Folder sizes follow the cleanup too, so the comparison matches the rest of the Dashboard,
+        // now and after relaunching.
+        let snapshot = FolderSnapshot(result: updated, locationID: location.id)
+        if let comparisonBase, comparison?.scanID == updated.id {
+            comparison = ScanComparison(previous: comparisonBase, current: snapshot)
+        }
         let summaries = summaries
+        let snapshots = snapshots
         let errors = errors
         Task {
             do {
                 try await summaries.save(summary)
             } catch {
                 errors.present("Couldn't Update the Scan Summary", error)
+            }
+            do {
+                try await snapshots?.save(snapshot)
+            } catch {
+                // The next launch notices the mismatch and leaves the comparison out.
             }
         }
     }

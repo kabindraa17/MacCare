@@ -134,7 +134,12 @@ MacCare/
   automatic-scan notification leads with the biggest growth. When one subfolder accounts for three
   quarters of a change, the subfolder is shown instead, so the list points at where the space went.
   Packages count as single items, and a change in the scan settings for hidden files or exclusions
-  is noted, since it changes what's counted. Clicking a change opens that folder in the Storage
+  is noted, since it changes what's counted. Folders with a small net change are still looked into,
+  so growth in one subfolder and shrinking in another are both listed. A folder MacCare could read
+  in one scan but not the other (for example after turning on Full Disk Access) is flagged, and
+  notifications never report it as growth. Cleanups update the comparison and its saved sizes, so
+  the card always matches the rest of the Dashboard, and the next scan shows what changed since
+  the cleanup. Clicking a change opens that folder in the Storage
   Analyzer, or the nearest folder above it if it's gone. Full scan results aren't kept between
   launches, so after MacCare reopens, changes open in Finder instead.
 - The Duplicate Finder groups files from the scan by size, rules out most of them by comparing a

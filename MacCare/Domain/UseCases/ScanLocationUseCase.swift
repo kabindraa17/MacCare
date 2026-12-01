@@ -12,6 +12,8 @@ struct ScanLocationUseCase: Sendable {
         let persistenceWarning: String?
         /// What changed since the previous scan of the same location, if there was one.
         var comparison: ScanComparison? = nil
+        /// The previous scan's folder sizes, kept so the comparison can be redone after a cleanup.
+        var previousSnapshot: FolderSnapshot? = nil
     }
 
     let scanner: any FileSystemScanning
@@ -35,20 +37,23 @@ struct ScanLocationUseCase: Sendable {
             Logger.persistence.error("Saving scan summary failed: \(error.localizedDescription, privacy: .public)")
             warning = error.localizedDescription
         }
-        let comparison = await compareAndSave(result: result, location: location)
-        return Outcome(result: result, summary: summary, persistenceWarning: warning, comparison: comparison)
+        let previous = await compareAndSave(result: result, location: location)
+        return Outcome(
+            result: result, summary: summary, persistenceWarning: warning,
+            comparison: previous?.comparison, previousSnapshot: previous?.snapshot
+        )
     }
 
     /// Saves this scan's folder sizes and compares them with the previous scan of the location.
     /// A comparison is a nice-to-have, so failures are logged, not shown.
-    private func compareAndSave(result: ScanResult, location: ScanLocation) async -> ScanComparison? {
+    private func compareAndSave(result: ScanResult, location: ScanLocation) async -> (snapshot: FolderSnapshot, comparison: ScanComparison)? {
         guard let snapshots else { return nil }
         let snapshot = FolderSnapshot(result: result, locationID: location.id)
         do {
             let previous = try await snapshots.snapshots(for: location.id)
                 .first { $0.id != snapshot.id && $0.scannedAt < snapshot.scannedAt }
             try await snapshots.save(snapshot)
-            return previous.map { ScanComparison(previous: $0, current: snapshot) }
+            return previous.map { ($0, ScanComparison(previous: $0, current: snapshot)) }
         } catch {
             Logger.persistence.error("Saving folder sizes failed: \(error.localizedDescription, privacy: .public)")
             return nil
