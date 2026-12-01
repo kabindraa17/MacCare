@@ -5,14 +5,35 @@ enum CleanupSource: String, Codable, Sendable {
     case storageAnalyzer
     case fileBrowser
     case largeOldFiles
+    case duplicates
+    case junkCleaner
+    case developerCleanup
 
     var displayName: String {
         switch self {
         case .storageAnalyzer: "Storage Analyzer"
         case .fileBrowser: "File Browser"
         case .largeOldFiles: "Large & Old Files"
+        case .duplicates: "Duplicate Finder"
+        case .junkCleaner: "Smart Junk Cleaner"
+        case .developerCleanup: "Developer Cleanup"
         }
     }
+}
+
+/// Extra information a feature attaches to a cleanup plan.
+struct CleanupAdvice: Sendable {
+    /// Notes shown in the review before the general warnings.
+    var notes: [String] = []
+    /// For an item that has other copies of the same content: those copies. The item is moved only
+    /// if at least one of them still exists, unchanged, at that moment, so the last copy of a file is
+    /// never removed. An empty list means no copy would be left, so the item is always kept.
+    var requiredCopies: [String: [FileIdentity]] = [:]
+    /// Items a cleanup rule explains, such as app caches. The general warnings about the Library
+    /// folder and hidden items leave these out, because the feature already explained them.
+    var explainedPaths: Set<String> = []
+
+    static let none = CleanupAdvice()
 }
 
 /// The items that will be moved to the Trash, after removing items inside other selected folders.
@@ -21,30 +42,42 @@ struct CleanupPlan: Sendable {
     /// Selected items left out because a selected folder already contains them.
     let coveredByParentCount: Int
     let source: CleanupSource
+    let advice: CleanupAdvice
 
-    init(selection: [SelectedItem], source: CleanupSource) {
+    init(selection: [SelectedItem], source: CleanupSource, advice: CleanupAdvice = .none) {
         let split = SelectionMath.topLevel(selection)
         items = split.kept.sorted { $0.allocatedSize != $1.allocatedSize ? $0.allocatedSize > $1.allocatedSize : $0.path < $1.path }
         coveredByParentCount = split.nested.count
         self.source = source
+        self.advice = advice
     }
 
-    private init(items: [SelectedItem], coveredByParentCount: Int, source: CleanupSource) {
+    private init(items: [SelectedItem], coveredByParentCount: Int, source: CleanupSource, advice: CleanupAdvice) {
         self.items = items
         self.coveredByParentCount = coveredByParentCount
         self.source = source
+        self.advice = advice
     }
 
     var totalBytes: Int64 { items.reduce(0) { $0 + $1.allocatedSize } }
     var containsUnmeasuredFolders: Bool { items.contains { !$0.isSizeKnown } }
 
     func excluding(_ paths: Set<String>) -> CleanupPlan {
-        CleanupPlan(items: items.filter { !paths.contains($0.path) }, coveredByParentCount: coveredByParentCount, source: source)
+        CleanupPlan(items: items.filter { !paths.contains($0.path) }, coveredByParentCount: coveredByParentCount, source: source, advice: advice)
+    }
+
+    /// Items that would leave no copy of their content behind. The engine always keeps these.
+    var itemsWithoutRemainingCopy: [SelectedItem] {
+        items.filter { advice.requiredCopies[$0.path]?.isEmpty == true }
     }
 
     /// Advisory notes shown before confirming. These don't block anything; the user decides.
     func warnings(homeDirectory: URL = SystemPaths.realHomeDirectory) -> [String] {
-        var notes: [String] = []
+        var notes = advice.notes
+        let lastCopies = itemsWithoutRemainingCopy.count
+        if lastCopies > 0 {
+            notes.append("Every copy of \(lastCopies == 1 ? "a file" : "\(lastCopies) files") is selected. MacCare always keeps one copy, so \(lastCopies == 1 ? "one copy stays" : "one copy of each stays") where it is.")
+        }
         let folders = items.filter { $0.kind == .directory }.count
         if folders > 0 {
             notes.append("\(folders) folder\(folders == 1 ? "" : "s") will be moved with everything inside.")
@@ -54,11 +87,12 @@ struct CleanupPlan: Sendable {
             notes.append("\(apps) application\(apps == 1 ? "" : "s") selected. Their settings and support files stay behind.")
         }
         let libraryPrefix = homeDirectory.appending(path: "Library").path + "/"
-        let inLibrary = items.filter { $0.path.hasPrefix(libraryPrefix) }.count
+        let unexplained = items.filter { !advice.explainedPaths.contains($0.path) }
+        let inLibrary = unexplained.filter { $0.path.hasPrefix(libraryPrefix) }.count
         if inLibrary > 0 {
             notes.append("\(inLibrary) item\(inLibrary == 1 ? " is" : "s are") inside your Library folder, where apps keep their data. Removing \(inLibrary == 1 ? "it" : "them") may reset or break those apps.")
         }
-        let hidden = items.filter(\.isHidden).count
+        let hidden = unexplained.filter(\.isHidden).count
         if hidden > 0 {
             notes.append("\(hidden) hidden item\(hidden == 1 ? "" : "s") selected. Hidden files are often used by apps or the system.")
         }

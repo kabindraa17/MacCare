@@ -6,107 +6,22 @@ struct LargeOldFilesView: View {
     @Environment(AppState.self) private var appState
 
     var body: some View {
-        @Bindable var analyzer = appState.analyzer
-        let locations = appState.locations.locations
-        let selected = appState.locations.location(id: analyzer.selectedLocationID)
-        let isScanning = appState.scan.isScanning
-
-        content(selected: selected)
-            .navigationTitle("Large & Old Files")
-            .toolbar {
-                ToolbarItemGroup {
-                    if !locations.isEmpty {
-                        Picker("Folder", selection: $analyzer.selectedLocationID) {
-                            ForEach(locations) { location in
-                                Label(location.displayName, systemImage: "folder").tag(location.id as UUID?)
-                            }
-                        }
-                        .pickerStyle(.menu)
-                        .frame(minWidth: 160)
-                        .disabled(isScanning)
-                        .help("Folder to scan")
-                    }
-
-                    if isScanning {
-                        Button("Stop", systemImage: "stop.fill") { appState.scan.cancel() }
-                            .help("Cancel the scan")
-                    } else {
-                        Button("Scan", systemImage: "arrow.clockwise") {
-                            if let selected { appState.startScan(of: selected, showAnalyzer: false) }
-                        }
-                        .disabled(selected == nil)
-                        .keyboardShortcut("r", modifiers: .command)
-                        .help("Scan the selected folder again to find large and old files (⌘R)")
-                    }
-                }
-            }
-            .onChange(of: locations) { _, newValue in analyzer.ensureSelection(in: newValue) }
-    }
-
-    @ViewBuilder
-    private func content(selected: ScanLocation?) -> some View {
-        switch appState.scan.phase {
-        case .completed(let location, let result):
+        ScanResultGate(
+            idleTitle: "Scan to Find Large and Old Files",
+            idleSystemImage: "doc.badge.clock",
+            idleDescription: "MacCare lists files by size and by when they were last modified, using the results of a scan. Scanning reads file sizes and dates only. It never changes or deletes anything."
+        ) { _, result in
             LargeOldFilesResultsView(
-                location: location,
                 result: result,
                 model: appState.largeFiles,
                 operations: appState.largeFilesFiles,
                 onShowInAnalyzer: { appState.showInAnalyzer(path: $0) }
             )
-
-        case .scanning(let location, let progress):
-            ScanProgressView(location: location, progress: progress) { appState.scan.cancel() }
-
-        case .cancelled(let location):
-            ContentUnavailableView {
-                Label("Scan Cancelled", systemImage: "xmark.circle")
-            } description: {
-                Text("The scan of “\(location.displayName)” was cancelled. No files were changed.")
-            } actions: {
-                Button("Scan Again") { appState.startScan(of: location, showAnalyzer: false) }
-            }
-
-        case .failed(let location, let message):
-            ContentUnavailableView {
-                Label("Scan Failed", systemImage: "exclamationmark.triangle")
-            } description: {
-                Text(message)
-            } actions: {
-                Button("Try Again") { appState.startScan(of: location, showAnalyzer: false) }
-                Button("Manage Folders…") { appState.selection = .settings }
-            }
-
-        case .idle:
-            if !appState.locations.isLoaded {
-                ProgressView()
-            } else if let selected {
-                ContentUnavailableView {
-                    Label("Scan to Find Large and Old Files", systemImage: "doc.badge.clock")
-                } description: {
-                    Text("MacCare lists files by size and by when they were last modified, using the results of a scan. Scanning reads file sizes and dates only. It never changes or deletes anything.")
-                } actions: {
-                    Button("Scan “\(selected.displayName)”") { appState.startScan(of: selected, showAnalyzer: false) }
-                        .buttonStyle(.borderedProminent)
-                }
-            } else {
-                ContentUnavailableView {
-                    Label("Choose a Folder to Scan", systemImage: "folder.badge.questionmark")
-                } description: {
-                    Text("MacCare can only read folders you choose. Choosing your Home folder lets it find large and old files across most of your personal files.")
-                } actions: {
-                    Button("Choose Folder…") { addFolders() }
-                        .buttonStyle(.borderedProminent)
-                }
-            }
         }
-    }
-
-    private func addFolders() {
-        Task {
-            let added = await appState.locations.addFolders()
-            if let first = added.first {
-                appState.analyzer.selectedLocationID = first.id
+        .navigationTitle("Large & Old Files")
+        .toolbar {
+            ToolbarItemGroup {
+                ScanControls(scanHelp: "Scan the selected folder again to find large and old files")
             }
         }
     }
@@ -115,7 +30,6 @@ struct LargeOldFilesView: View {
 private struct LargeOldFilesResultsView: View {
     typealias Row = LargeOldFilesReport.Row
 
-    let location: ScanLocation
     let result: ScanResult
     @Bindable var model: LargeOldFilesViewModel
     let operations: FileOperationsModel

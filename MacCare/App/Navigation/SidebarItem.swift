@@ -74,17 +74,22 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
     /// The development phase in which this module is built, or `nil` if it's available now.
     var plannedPhase: Int? {
         switch self {
-        case .dashboard, .storageAnalyzer, .fileBrowser, .largeOldFiles, .settings: nil
-        case .smartJunk, .duplicates, .developerCleanup: 4
+        case .dashboard, .storageAnalyzer, .fileBrowser, .largeOldFiles, .settings,
+             .smartJunk, .duplicates, .developerCleanup: nil
         case .applications, .cleanupHistory, .diagnostics: 5
+        }
+    }
+
+    /// Modules that show results from the latest scan, so they show scan progress too.
+    var usesScanResults: Bool {
+        switch self {
+        case .storageAnalyzer, .largeOldFiles, .smartJunk, .duplicates, .developerCleanup: true
+        default: false
         }
     }
 
     var plannedDescription: String {
         switch self {
-        case .smartJunk: "Find caches, temporary files, old logs and crash reports, with a reason and safety rating for each."
-        case .duplicates: "Find exact duplicates by size and SHA-256, and always keep at least one copy."
-        case .developerCleanup: "Find Xcode, Flutter, CocoaPods, Gradle, Node and Homebrew caches that can be regenerated."
         case .fileBrowser: "Browse folders with checkboxes, Quick Look, Reveal in Finder, and safe Move to Trash."
         case .applications: "List installed apps, their support files and leftovers, and uninstall them with a preview first."
         case .cleanupHistory: "Review every item MacCare moved to the Trash, and find it there to restore it."

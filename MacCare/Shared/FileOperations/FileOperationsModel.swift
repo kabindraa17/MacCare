@@ -45,6 +45,9 @@ final class FileOperationsModel {
 
     /// Called on the main actor with the paths that were moved to the Trash.
     @ObservationIgnored var onItemsTrashed: (([String]) -> Void)?
+    /// Lets a feature attach advice to every plan it reviews, such as notes about running apps or
+    /// the copies a duplicate must leave behind.
+    @ObservationIgnored var adviser: (([SelectedItem]) -> CleanupAdvice)?
 
     private let actions: any FileActionsPerforming
     private let engine: any FileCleaning
@@ -132,7 +135,7 @@ final class FileOperationsModel {
     /// Starts the review step. Nothing is moved until `confirmCleanup` is called.
     func reviewTrash(_ items: [SelectedItem]) {
         guard !items.isEmpty, !isCleanupRunning else { return }
-        cleanupStage = .reviewing(CleanupPlan(selection: items, source: source))
+        cleanupStage = .reviewing(CleanupPlan(selection: items, source: source, advice: adviser?(items) ?? .none))
     }
 
     func reviewSelectionForTrash() {

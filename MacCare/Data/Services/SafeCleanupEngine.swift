@@ -68,7 +68,9 @@ struct FileIdentityValidator: Sendable {
 /// 1. Hard safety rules (`PathSafetyPolicy`): system paths, essential folders, scan-location roots,
 ///    and anything outside the folders the user granted.
 /// 2. Identity validation: the item must still be what the user selected.
-/// 3. Move to the Trash.
+/// 3. Required copies: for duplicates, another copy of the same content must still exist unchanged,
+///    so the last copy of a file is never removed.
+/// 4. Move to the Trash.
 /// Every outcome, including skips and failures, is written to the cleanup history.
 actor SafeCleanupEngine: FileCleaning {
     private let trash: any TrashOperation
@@ -103,7 +105,7 @@ actor SafeCleanupEngine: FileCleaning {
                 continue
             }
             progress(CleanupProgress(completed: index, total: total, currentName: item.name))
-            results.append(process(item, allowedRoots: roots))
+            results.append(process(item, requiredCopies: plan.advice.requiredCopies[item.path], allowedRoots: roots))
         }
         progress(CleanupProgress(completed: total, total: total, currentName: ""))
 
@@ -119,7 +121,7 @@ actor SafeCleanupEngine: FileCleaning {
         return CleanupReport(results: results, source: plan.source, historyWarning: historyWarning)
     }
 
-    private func process(_ item: SelectedItem, allowedRoots: [URL]) -> CleanupItemResult {
+    private func process(_ item: SelectedItem, requiredCopies: [FileIdentity]?, allowedRoots: [URL]) -> CleanupItemResult {
         let url = item.url
         if let violation = policy.violation(forItemAt: url, allowedRoots: allowedRoots) {
             return CleanupItemResult(item: item, status: .skipped(violation))
@@ -131,6 +133,15 @@ actor SafeCleanupEngine: FileCleaning {
             return CleanupItemResult(item: item, status: .skipped(reason))
         case .unchanged:
             break
+        }
+        if let requiredCopies {
+            let others = requiredCopies.filter { $0.path != item.path }
+            guard !others.isEmpty else {
+                return CleanupItemResult(item: item, status: .skipped("Every copy of this file was selected, so MacCare kept this one."))
+            }
+            guard others.contains(where: { validator.check($0) == .unchanged }) else {
+                return CleanupItemResult(item: item, status: .skipped("No other copy could be confirmed. It may have been moved, changed or deleted, so MacCare kept this one."))
+            }
         }
         do {
             let trashURL = try trash.moveToTrash(url)
