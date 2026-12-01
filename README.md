@@ -14,7 +14,7 @@ Under active development, in phases.
 | --- | --- | --- |
 | 1. Foundation | Architecture, dashboard, folder access, scanner, progress and cancellation | Done |
 | 2. File Management | File browser, selection, Quick Look, Finder integration, Move to Trash | Done |
-| 3. Storage Analysis | Large and old files, folder size visualization | Planned |
+| 3. Storage Analysis | Large and old files, folder size visualization | Done |
 | 4. Advanced Cleanup | Duplicates (SHA-256), junk cleaner, developer cleanup | Planned |
 | 5. Management and Diagnostics | Applications, cleanup history, diagnostics, settings | Planned |
 | 6. Polish | Performance, accessibility, error handling | Planned |
@@ -57,6 +57,10 @@ MacCare/
 ```
 
 - Filesystem scanning runs in a background actor and can be cancelled.
+- Large & Old Files and the Storage Analyzer's treemap work from the latest scan result, so
+  changing a filter never rescans the disk. Filtering runs in the background against an index built
+  once per result. Packages such as apps and photo libraries are listed as single items, never
+  opened up, so files inside them can't be removed one by one. Ages use last-modified dates.
 - Every Move to Trash goes through one cleanup engine. It applies hard safety rules (system paths,
   essential folders, scan-location roots, anything outside granted folders) and re-checks that each
   item hasn't changed since it was selected. It uses `FileManager.trashItem` only, never permanent

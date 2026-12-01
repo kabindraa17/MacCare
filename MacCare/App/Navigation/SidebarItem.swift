@@ -74,8 +74,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
     /// The development phase in which this module is built, or `nil` if it's available now.
     var plannedPhase: Int? {
         switch self {
-        case .dashboard, .storageAnalyzer, .fileBrowser, .settings: nil
-        case .largeOldFiles: 3
+        case .dashboard, .storageAnalyzer, .fileBrowser, .largeOldFiles, .settings: nil
         case .smartJunk, .duplicates, .developerCleanup: 4
         case .applications, .cleanupHistory, .diagnostics: 5
         }
@@ -85,7 +84,6 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .smartJunk: "Find caches, temporary files, old logs and crash reports, with a reason and safety rating for each."
         case .duplicates: "Find exact duplicates by size and SHA-256, and always keep at least one copy."
-        case .largeOldFiles: "Find files above a size threshold or untouched for months, using modification dates."
         case .developerCleanup: "Find Xcode, Flutter, CocoaPods, Gradle, Node and Homebrew caches that can be regenerated."
         case .fileBrowser: "Browse folders with checkboxes, Quick Look, Reveal in Finder, and safe Move to Trash."
         case .applications: "List installed apps, their support files and leftovers, and uninstall them with a preview first."

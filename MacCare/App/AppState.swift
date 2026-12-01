@@ -14,10 +14,13 @@ final class AppState {
     let dashboard: DashboardViewModel
     let analyzer: StorageAnalyzerViewModel
     let browser: FileBrowserViewModel
+    let largeFiles: LargeOldFilesViewModel
     /// File actions and selection for the Storage Analyzer.
     let analyzerFiles: FileOperationsModel
     /// File actions and selection for the File Browser.
     let browserFiles: FileOperationsModel
+    /// File actions and selection for Large & Old Files.
+    let largeFilesFiles: FileOperationsModel
 
     @ObservationIgnored private var didBootstrap = false
 
@@ -42,6 +45,7 @@ final class AppState {
             lister: container.directoryLister,
             sizer: container.folderSizer
         )
+        largeFiles = LargeOldFilesViewModel()
 
         func makeOperations(_ source: CleanupSource) -> FileOperationsModel {
             FileOperationsModel(
@@ -55,9 +59,11 @@ final class AppState {
         }
         analyzerFiles = makeOperations(.storageAnalyzer)
         browserFiles = makeOperations(.fileBrowser)
+        largeFilesFiles = makeOperations(.largeOldFiles)
 
-        analyzerFiles.onItemsTrashed = { [weak self] in self?.itemsMovedToTrash($0) }
-        browserFiles.onItemsTrashed = { [weak self] in self?.itemsMovedToTrash($0) }
+        for operations in [analyzerFiles, browserFiles, largeFilesFiles] {
+            operations.onItemsTrashed = { [weak self] in self?.itemsMovedToTrash($0) }
+        }
     }
 
     func bootstrap() async {
@@ -71,12 +77,24 @@ final class AppState {
         browser.ensureSelection(in: locations.locations)
     }
 
-    /// Starts scanning a location and shows the Storage Analyzer. A new scan starts a new selection session.
-    func startScan(of location: ScanLocation) {
+    /// Starts scanning a location. A new scan starts a new selection session in every feature
+    /// that works from scan results. By default the Storage Analyzer is shown; features with their
+    /// own scan progress (such as Large & Old Files) pass `showAnalyzer: false` to stay put.
+    func startScan(of location: ScanLocation, showAnalyzer: Bool = true) {
         analyzer.selectedLocationID = location.id
-        selection = .storageAnalyzer
+        if showAnalyzer { selection = .storageAnalyzer }
         analyzerFiles.selection.clear()
+        largeFilesFiles.selection.clear()
         scan.start(location)
+    }
+
+    /// Opens the Storage Analyzer at the folder containing `path`, with the item highlighted.
+    func showInAnalyzer(path: String) {
+        guard case .completed(_, let result) = scan.phase else { return }
+        analyzer.displayMode = .list
+        if analyzer.showItem(atPath: path, in: result) {
+            selection = .storageAnalyzer
+        }
     }
 
     /// Keeps every view consistent after items move to the Trash, whichever feature moved them.
@@ -84,6 +102,7 @@ final class AppState {
         scan.applyRemoval(ofPaths: paths)
         analyzerFiles.selection.deselect(paths: paths)
         browserFiles.selection.deselect(paths: paths)
+        largeFilesFiles.selection.deselect(paths: paths)
         browser.itemsWereRemoved(paths)
         Task { await dashboard.loadCleanupActivity() }
     }

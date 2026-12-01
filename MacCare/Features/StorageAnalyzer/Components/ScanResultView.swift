@@ -21,6 +21,15 @@ struct ScanResultView: View {
                     onSelect: { model.navigate(toDepth: $0, in: result) },
                     onUp: { model.navigateUp(in: result) }
                 )
+                Picker("View", selection: $model.displayMode) {
+                    ForEach(StorageAnalyzerViewModel.DisplayMode.allCases) { mode in
+                        Label(mode.title, systemImage: mode.systemImage).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelStyle(.iconOnly)
+                .fixedSize()
+                .help("Show this folder as a list or as a treemap")
                 BulkSelectionMenu(candidates: children.map(makeItem), selection: operations.selection)
                     .menuStyle(.borderlessButton)
                     .fixedSize()
@@ -46,6 +55,23 @@ struct ScanResultView: View {
 
             if current.children.isEmpty {
                 emptyFolder(current)
+            } else if model.displayMode == .treemap {
+                if current.allocatedSize > 0 {
+                    FolderTreemapView(
+                        folder: current,
+                        highlighted: $model.tableSelection,
+                        operations: operations,
+                        item: makeItem,
+                        onOpenFolder: { model.open($0, in: result) },
+                        onShowList: { model.displayMode = .list }
+                    )
+                } else {
+                    ContentUnavailableView(
+                        "Nothing to Map",
+                        systemImage: "square.grid.3x3.square",
+                        description: Text("The items in this folder use no measurable space on disk.")
+                    )
+                }
             } else {
                 FileNodeTable(
                     nodes: children,

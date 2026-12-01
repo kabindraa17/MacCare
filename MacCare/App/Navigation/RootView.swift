@@ -35,6 +35,8 @@ struct RootView: View {
             StorageAnalyzerView()
         case .fileBrowser:
             FileBrowserView()
+        case .largeOldFiles:
+            LargeOldFilesView()
         case .settings:
             SettingsView()
         default:
@@ -65,7 +67,7 @@ private struct SidebarView: View {
         HStack {
             Label(item.title, systemImage: item.systemImage)
             Spacer()
-            if item == .storageAnalyzer && isScanning {
+            if (item == .storageAnalyzer || item == .largeOldFiles) && isScanning {
                 ProgressView()
                     .controlSize(.small)
                     .accessibilityLabel("Scanning")

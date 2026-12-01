@@ -6,6 +6,26 @@ import Observation
 @Observable
 @MainActor
 final class StorageAnalyzerViewModel {
+    /// How the current folder's contents are shown.
+    enum DisplayMode: String, CaseIterable, Identifiable {
+        case list
+        case treemap
+
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .list: "List"
+            case .treemap: "Treemap"
+            }
+        }
+        var systemImage: String {
+            switch self {
+            case .list: "list.bullet"
+            case .treemap: "square.grid.3x3.square"
+            }
+        }
+    }
+
     struct Breadcrumb: Identifiable, Equatable {
         /// Depth in the tree. 0 is the scan root.
         let id: Int
@@ -16,6 +36,7 @@ final class StorageAnalyzerViewModel {
     var selectedLocationID: UUID?
     var sortOrder: [KeyPathComparator<FileNode>] = [KeyPathComparator(\FileNode.allocatedSize, order: .reverse)]
     var tableSelection: Set<FileNode.ID> = []
+    var displayMode: DisplayMode = .list
 
     /// Names of the folders opened below the root, outermost first. Names rather than node references
     /// so the position survives the tree being rebuilt after items move to the Trash.
@@ -78,6 +99,27 @@ final class StorageAnalyzerViewModel {
         let current = resolvedPath(in: result)
         guard !current.isEmpty else { return }
         setPath(current.dropLast().map(\.name), for: result)
+    }
+
+    /// Opens the folder containing `path` and highlights the item. Returns false if the path isn't
+    /// in the result (for example, because it was moved to the Trash).
+    @discardableResult
+    func showItem(atPath path: String, in result: ScanResult) -> Bool {
+        let rootPath = result.rootURL.path
+        guard PathNormalizer.isDescendant(path, of: rootPath) else { return false }
+        let relative = rootPath == "/" ? path.dropFirst() : path.dropFirst(rootPath.count + 1)
+        let components = relative.split(separator: "/").map(String.init)
+        guard let itemName = components.last else { return false }
+
+        var folder = result.root
+        for name in components.dropLast() {
+            guard let next = folder.children.first(where: { $0.name == name && $0.isContainer }) else { return false }
+            folder = next
+        }
+        guard let item = folder.children.first(where: { $0.name == itemName }) else { return false }
+        setPath(Array(components.dropLast()), for: result)
+        tableSelection = [item.id]
+        return true
     }
 
     /// Children of `node` in the current sort order. Cached so large folders aren't re-sorted on every redraw.
