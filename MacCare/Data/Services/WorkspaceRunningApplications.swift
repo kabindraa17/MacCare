@@ -12,3 +12,11 @@ struct WorkspaceRunningApplications: RunningApplicationsProviding {
         return apps
     }
 }
+
+/// Asks Launch Services, which knows about apps in any folder or on any connected disk.
+@MainActor
+struct WorkspaceApplicationLookup: ApplicationLookup {
+    func isInstalled(bundleIdentifier: String) -> Bool {
+        NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier) != nil
+    }
+}

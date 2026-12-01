@@ -9,6 +9,7 @@ final class AppState {
     var selection: SidebarItem? = .dashboard
 
     let errors: ErrorCenter
+    let settings: SettingsModel
     let locations: ScanLocationsModel
     let scan: ScanSessionModel
     let dashboard: DashboardViewModel
@@ -18,6 +19,9 @@ final class AppState {
     let duplicates: DuplicatesViewModel
     let junk: RuleCleanupViewModel
     let developer: RuleCleanupViewModel
+    let applications: ApplicationsViewModel
+    let history: CleanupHistoryViewModel
+    let diagnostics: DiagnosticsViewModel
     /// File actions and selection for the Storage Analyzer.
     let analyzerFiles: FileOperationsModel
     /// File actions and selection for the File Browser.
@@ -30,15 +34,19 @@ final class AppState {
     let junkFiles: FileOperationsModel
     /// File actions and selection for Developer Cleanup.
     let developerFiles: FileOperationsModel
+    /// File actions, uninstalling and leftovers for Applications.
+    let applicationsFiles: FileOperationsModel
+    /// File actions and selection for System Diagnostics.
+    let diagnosticsFiles: FileOperationsModel
 
     /// Every feature's file operations, for keeping selections consistent.
     private var allOperations: [FileOperationsModel] {
-        [analyzerFiles, browserFiles, largeFilesFiles, duplicatesFiles, junkFiles, developerFiles]
+        [analyzerFiles, browserFiles, largeFilesFiles, duplicatesFiles, junkFiles, developerFiles, applicationsFiles, diagnosticsFiles]
     }
 
     /// Features whose selections refer to the current scan result.
     private var scanResultOperations: [FileOperationsModel] {
-        [analyzerFiles, largeFilesFiles, duplicatesFiles, junkFiles, developerFiles]
+        [analyzerFiles, largeFilesFiles, duplicatesFiles, junkFiles, developerFiles, diagnosticsFiles]
     }
 
     @ObservationIgnored private var didBootstrap = false
@@ -46,6 +54,7 @@ final class AppState {
     init(container: DependencyContainer) {
         let errors = ErrorCenter()
         self.errors = errors
+        settings = SettingsModel(repository: container.preferencesRepository, errors: errors)
         locations = ScanLocationsModel(
             repository: container.locationRepository,
             access: container.locationAccess,
@@ -82,6 +91,8 @@ final class AppState {
         duplicatesFiles = makeOperations(.duplicates)
         junkFiles = makeOperations(.junkCleaner)
         developerFiles = makeOperations(.developerCleanup)
+        applicationsFiles = makeOperations(.applications)
+        diagnosticsFiles = makeOperations(.diagnostics)
 
         duplicates = DuplicatesViewModel(
             selection: duplicatesFiles.selection,
@@ -90,20 +101,50 @@ final class AppState {
         )
         junk = RuleCleanupViewModel(module: .junk, homeDirectory: container.homeDirectory, runningApplications: container.runningApplications)
         developer = RuleCleanupViewModel(module: .developer, homeDirectory: container.homeDirectory, runningApplications: container.runningApplications)
+        applications = ApplicationsViewModel(
+            inventory: container.applicationInventory,
+            lookup: container.applicationLookup,
+            runningApplications: container.runningApplications,
+            sizer: container.folderSizer,
+            homeDirectory: container.homeDirectory
+        )
+        history = CleanupHistoryViewModel(
+            history: container.historyRepository,
+            restorer: container.trashRestorer,
+            actions: container.fileActions,
+            errors: errors
+        )
+        diagnostics = DiagnosticsViewModel(volumeInfo: container.volumeInfo, homeDirectory: container.homeDirectory)
 
         duplicatesFiles.adviser = { [weak self] in self?.duplicates.advice(for: $0) ?? .none }
         junkFiles.adviser = { [weak self] in self?.junk.advice(for: $0) ?? .none }
         developerFiles.adviser = { [weak self] in self?.developer.advice(for: $0) ?? .none }
+        applicationsFiles.adviser = { [weak self] in self?.applications.advice(for: $0) ?? .none }
+        diagnosticsFiles.adviser = { [weak self] in self?.diagnostics.advice(for: $0) ?? .none }
 
         for operations in allOperations {
             operations.onItemsTrashed = { [weak self] in self?.itemsMovedToTrash($0) }
         }
+
+        let locations = locations
+        let settings = settings
+        applications.grantedRoots = { await locations.openAllAccess() }
+        history.grantedRoots = { await locations.openAllAccess() }
+        history.protectedFolders = { settings.preferences.protectedFolders }
+        history.onHistoryChanged = { [weak self] in
+            Task { await self?.dashboard.loadCleanupActivity() }
+        }
+        history.onItemsRestored = { [weak self] in self?.browser.itemsWereRestored($0) }
+        settings.onChange = { [weak self] old in self?.settingsChanged(from: old) }
     }
 
     func bootstrap() async {
         guard !didBootstrap else { return }
         didBootstrap = true
         dashboard.refresh()
+        await settings.load()
+        largeFiles.applyDefaults(settings.preferences.largeOldFilesDefaults)
+        await history.applyRetention(settings.preferences.historyRetention)
         await locations.load()
         await scan.loadSummaries()
         await dashboard.loadCleanupActivity()
@@ -122,6 +163,7 @@ final class AppState {
             operations.selection.clear()
         }
         duplicates.reset()
+        scan.options = settings.preferences.scanOptions
         scan.start(location)
     }
 
@@ -142,6 +184,21 @@ final class AppState {
         }
         duplicates.itemsWereRemoved(paths)
         browser.itemsWereRemoved(paths)
-        Task { await dashboard.loadCleanupActivity() }
+        applications.itemsWereRemoved(paths)
+        Task {
+            await dashboard.loadCleanupActivity()
+            await history.load()
+        }
+    }
+
+    /// Applies changed settings to the features that use them. Scan settings apply to the next scan.
+    private func settingsChanged(from old: UserPreferences) {
+        let new = settings.preferences
+        if new.largeOldFilesDefaults != old.largeOldFilesDefaults {
+            largeFiles.applyDefaults(new.largeOldFilesDefaults)
+        }
+        if new.historyRetention != old.historyRetention {
+            Task { await history.applyRetention(new.historyRetention) }
+        }
     }
 }

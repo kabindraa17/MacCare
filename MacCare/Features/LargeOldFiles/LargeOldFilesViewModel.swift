@@ -18,6 +18,8 @@ final class LargeOldFilesViewModel {
     }
 
     var criteria = LargeOldFilesCriteria()
+    /// The filters chosen in Settings. Reset returns to these.
+    private(set) var defaultCriteria = LargeOldFilesCriteria()
     var sortOrder: [KeyPathComparator<Row>] = [KeyPathComparator(\Row.allocatedSize, order: .reverse)]
     var tableSelection: Set<Row.ID> = []
 
@@ -87,7 +89,13 @@ final class LargeOldFilesViewModel {
     }
 
     func resetFilters() {
-        criteria = LargeOldFilesCriteria()
+        criteria = defaultCriteria
+    }
+
+    /// Uses new default filters from Settings. Filters the user hasn't changed follow along.
+    func applyDefaults(_ defaults: LargeOldFilesCriteria) {
+        if criteria == defaultCriteria { criteria = defaults }
+        defaultCriteria = defaults
     }
 
     static func sizeTitle(_ bytes: Int64) -> String {

@@ -44,6 +44,7 @@ private struct LargeOldFilesResultsView: View {
         VStack(spacing: 0) {
             FilterBar(
                 criteria: $model.criteria,
+                defaults: model.defaultCriteria,
                 isWorking: model.isWorking,
                 candidates: rows.map(\.selectedItem),
                 selection: operations.selection,
@@ -185,6 +186,7 @@ private struct LargeOldFilesResultsView: View {
 
 private struct FilterBar: View {
     @Binding var criteria: LargeOldFilesCriteria
+    let defaults: LargeOldFilesCriteria
     let isWorking: Bool
     let candidates: [SelectedItem]
     let selection: FileSelectionModel
@@ -226,9 +228,9 @@ private struct FilterBar: View {
                     .controlSize(.small)
                     .accessibilityLabel("Updating")
             }
-            if criteria != LargeOldFilesCriteria() {
+            if criteria != defaults {
                 Button("Reset", action: onReset)
-                    .help("Restore the default filters")
+                    .help("Restore the filters chosen in Settings")
             }
             BulkSelectionMenu(candidates: candidates, selection: selection)
                 .fixedSize()

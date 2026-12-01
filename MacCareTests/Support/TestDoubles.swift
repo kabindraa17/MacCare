@@ -42,6 +42,22 @@ actor InMemoryHistory: CleanupHistoryRepository {
         if shouldFail { throw MacCareError.persistenceFailed(reason: "Simulated failure") }
         records.insert(contentsOf: newRecords, at: 0)
     }
+
+    func markRestored(_ ids: Set<UUID>, on date: Date) {
+        for index in records.indices where ids.contains(records[index].id) {
+            records[index].restoredDate = date
+        }
+    }
+
+    func removeRecords(before date: Date) -> Int {
+        let count = records.count
+        records.removeAll { $0.date < date }
+        return count - records.count
+    }
+
+    func removeAll() {
+        records.removeAll()
+    }
 }
 
 @MainActor

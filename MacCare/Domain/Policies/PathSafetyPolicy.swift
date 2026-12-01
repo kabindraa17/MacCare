@@ -46,8 +46,11 @@ struct PathSafetyPolicy: Sendable {
     }
 
     /// Returns why `url` must not be moved to the Trash, or `nil` if it's allowed.
-    /// - Parameter allowedRoots: Folders the user granted access to. Items must be strictly inside one.
-    func violation(forItemAt url: URL, allowedRoots: [URL]) -> String? {
+    /// - Parameters:
+    ///   - allowedRoots: Folders the user granted access to. Items must be strictly inside one.
+    ///   - userProtected: Folders the user protected in Settings. Neither they, anything inside
+    ///     them, nor any folder containing them may be moved.
+    func violation(forItemAt url: URL, allowedRoots: [URL], userProtected: [String] = []) -> String? {
         let path = PathNormalizer.normalizedPath(url)
         let name = url.lastPathComponent
 
@@ -59,6 +62,14 @@ struct PathSafetyPolicy: Sendable {
         }
         if PathNormalizer.isDescendant(path, of: homePath + "/.Trash") {
             return "“\(name)” is already in the Trash."
+        }
+        for protected in userProtected.map({ PathNormalizer.normalizedPath(URL(filePath: $0)) }) {
+            if path == protected || PathNormalizer.isDescendant(path, of: protected) {
+                return "“\(name)” is in “\((protected as NSString).lastPathComponent)”, a folder you protected in Settings."
+            }
+            if PathNormalizer.isDescendant(protected, of: path) {
+                return "“\(name)” contains “\((protected as NSString).lastPathComponent)”, a folder you protected in Settings."
+            }
         }
 
         let roots = allowedRoots.map(PathNormalizer.normalizedPath)

@@ -8,6 +8,8 @@ enum CleanupSource: String, Codable, Sendable {
     case duplicates
     case junkCleaner
     case developerCleanup
+    case applications
+    case diagnostics
 
     var displayName: String {
         switch self {
@@ -17,6 +19,8 @@ enum CleanupSource: String, Codable, Sendable {
         case .duplicates: "Duplicate Finder"
         case .junkCleaner: "Smart Junk Cleaner"
         case .developerCleanup: "Developer Cleanup"
+        case .applications: "Applications"
+        case .diagnostics: "System Diagnostics"
         }
     }
 }
@@ -82,12 +86,12 @@ struct CleanupPlan: Sendable {
         if folders > 0 {
             notes.append("\(folders) folder\(folders == 1 ? "" : "s") will be moved with everything inside.")
         }
-        let apps = items.filter { $0.kind == .package && $0.category == .applications }.count
-        if apps > 0 {
-            notes.append("\(apps) application\(apps == 1 ? "" : "s") selected. Their settings and support files stay behind.")
-        }
         let libraryPrefix = homeDirectory.appending(path: "Library").path + "/"
         let unexplained = items.filter { !advice.explainedPaths.contains($0.path) }
+        let apps = unexplained.filter { $0.kind == .package && $0.category == .applications }.count
+        if apps > 0 {
+            notes.append("\(apps) application\(apps == 1 ? "" : "s") selected. Their settings and support files stay behind. Use Applications to uninstall an app together with its files.")
+        }
         let inLibrary = unexplained.filter { $0.path.hasPrefix(libraryPrefix) }.count
         if inLibrary > 0 {
             notes.append("\(inLibrary) item\(inLibrary == 1 ? " is" : "s are") inside your Library folder, where apps keep their data. Removing \(inLibrary == 1 ? "it" : "them") may reset or break those apps.")
@@ -126,6 +130,9 @@ struct CleanupItemResult: Identifiable, Sendable {
 
     let item: SelectedItem
     let status: Status
+    /// The item's file system identifier, read right before it was moved. Moving to the Trash keeps
+    /// it, so Restore can confirm the item in the Trash is the one MacCare put there.
+    var fileIdentifier: UInt64?
 
     var id: String { item.id }
 
@@ -177,6 +184,14 @@ struct CleanupRecord: Codable, Sendable, Identifiable, Equatable {
     let source: CleanupSource
     let status: Status
     let message: String?
+    /// The item's file system identifier when it was moved, if known.
+    let fileIdentifier: UInt64?
+    /// When MacCare put the item back where it came from.
+    var restoredDate: Date?
+
+    var url: URL { URL(filePath: originalPath, directoryHint: kind.isContainer ? .isDirectory : .notDirectory) }
+    var trashURL: URL? { trashPath.map { URL(filePath: $0, directoryHint: kind.isContainer ? .isDirectory : .notDirectory) } }
+    var folderPath: String { (originalPath as NSString).deletingLastPathComponent }
 
     init(result: CleanupItemResult, source: CleanupSource, date: Date) {
         id = UUID()
@@ -188,6 +203,8 @@ struct CleanupRecord: Codable, Sendable, Identifiable, Equatable {
         kind = result.item.kind
         self.source = source
         message = result.message
+        fileIdentifier = result.fileIdentifier
+        restoredDate = nil
         switch result.status {
         case .trashed(let url):
             status = .trashed
