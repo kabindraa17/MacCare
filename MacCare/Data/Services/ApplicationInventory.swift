@@ -91,14 +91,15 @@ actor ApplicationInventory: ApplicationInventorying {
             alternateNames: alternates,
             isFromAppStore: FileManager.default.fileExists(atPath: receipt),
             fileIdentifier: values.fileIdentifier,
-            lastUsedDate: lastUsedDate(of: url)
+            lastUsedDate: spotlightDate(kMDItemLastUsedDate, of: url),
+            addedDate: spotlightDate(kMDItemDateAdded, of: url)
         )
     }
 
-    /// When the app was last opened, as recorded by Spotlight.
-    private static func lastUsedDate(of url: URL) -> Date? {
+    /// A date Spotlight recorded for the app, such as when it was last opened or added.
+    private static func spotlightDate(_ attribute: CFString, of url: URL) -> Date? {
         guard let item = MDItemCreateWithURL(kCFAllocatorDefault, url as CFURL) else { return nil }
-        return MDItemCopyAttribute(item, kMDItemLastUsedDate) as? Date
+        return MDItemCopyAttribute(item, attribute) as? Date
     }
 
     // MARK: - Support files

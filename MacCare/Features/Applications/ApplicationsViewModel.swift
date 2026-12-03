@@ -2,13 +2,14 @@ import Foundation
 import Observation
 
 /// Installed apps with the files they keep in the Library folder, files left behind by apps that
-/// are gone, and uninstalling an app together with its files.
+/// are gone, what starts with your Mac, and uninstalling an app together with its files.
 @Observable
 @MainActor
 final class ApplicationsViewModel {
     enum Mode: String, CaseIterable, Identifiable {
         case installed
         case leftovers
+        case startup
 
         var id: String { rawValue }
 
@@ -16,6 +17,7 @@ final class ApplicationsViewModel {
             switch self {
             case .installed: "Installed"
             case .leftovers: "Leftovers"
+            case .startup: "Startup"
             }
         }
     }
@@ -54,6 +56,8 @@ final class ApplicationsViewModel {
     var mode: Mode = .installed
     var searchText = ""
     var sortOrder: SortOrder = .name
+    /// Shows every app, or only those not opened in a while.
+    var usageFilter: AppUsageFilter = .all
     var selectedAppID: InstalledApp.ID? {
         didSet {
             guard selectedAppID != oldValue else { return }
@@ -78,6 +82,13 @@ final class ApplicationsViewModel {
     }
     @ObservationIgnored private var leftoverIndex: [String: AppSupportItem] = [:]
     private(set) var leftoversState: LoadState = .idle
+    private(set) var startupItems: [StartupItem] = [] {
+        didSet { startupPaths = Set(startupItems.map(\.path)) }
+    }
+    @ObservationIgnored private var startupPaths: Set<String> = []
+    /// Startup folders MacCare couldn't read.
+    private(set) var startupUnreadableFolders: [String] = []
+    private(set) var startupState: LoadState = .idle
     /// Running apps, keyed by bundle identifier.
     private(set) var runningApps: [String: String] = [:]
 
@@ -88,18 +99,21 @@ final class ApplicationsViewModel {
     private let lookup: any ApplicationLookup
     private let runningApplications: any RunningApplicationsProviding
     private let sizer: any FolderSizing
+    private let startupFinder: any StartupItemFinding
     private let homeDirectory: URL
     private let applicationFolders: [URL]
     @ObservationIgnored private var roots: [String] = []
     @ObservationIgnored private var sizingTask: Task<Void, Never>?
     @ObservationIgnored private var supportTask: Task<Void, Never>?
     @ObservationIgnored private var leftoversTask: Task<Void, Never>?
+    @ObservationIgnored private var startupTask: Task<Void, Never>?
 
     init(
         inventory: any ApplicationInventorying,
         lookup: any ApplicationLookup,
         runningApplications: any RunningApplicationsProviding,
         sizer: any FolderSizing,
+        startupFinder: any StartupItemFinding = StartupItemInventory(),
         homeDirectory: URL,
         applicationFolders: [URL]? = nil
     ) {
@@ -107,6 +121,7 @@ final class ApplicationsViewModel {
         self.lookup = lookup
         self.runningApplications = runningApplications
         self.sizer = sizer
+        self.startupFinder = startupFinder
         self.homeDirectory = homeDirectory
         self.applicationFolders = applicationFolders
             ?? [Self.applicationsFolder, homeDirectory.appending(path: "Applications", directoryHint: .isDirectory)]
@@ -140,6 +155,7 @@ final class ApplicationsViewModel {
         }
         measureApps()
         if leftoversState != .idle { loadLeftovers() }
+        if startupState != .idle { loadStartupItems() }
     }
 
     /// True when `path` is a granted folder or inside one.
@@ -174,10 +190,28 @@ final class ApplicationsViewModel {
         selectedAppID.flatMap(app(id:))
     }
 
-    /// Apps matching the search, in the chosen order.
+    /// macOS recorded when at least one app was last opened. Without that (for example, when
+    /// Spotlight is turned off) MacCare can't tell which apps go unused.
+    var isUsageRecorded: Bool { apps.contains { $0.lastUsedDate != nil } }
+
+    /// Apps not opened for the filter's period. Empty when usage isn't recorded.
+    func unusedApps(_ filter: AppUsageFilter, now: Date = Date()) -> [InstalledApp] {
+        guard let days = filter.days, isUsageRecorded else { return [] }
+        return apps.filter { $0.isUnused(forDays: days, now: now) }
+    }
+
+    /// Shows the apps not opened in six months, as from the Dashboard.
+    func showUnusedApps() {
+        mode = .installed
+        usageFilter = .notOpenedIn6Months
+        searchText = ""
+    }
+
+    /// Apps matching the search and the usage filter, in the chosen order.
     var visibleApps: [InstalledApp] {
         let search = searchText.trimmingCharacters(in: .whitespaces)
-        let matching = search.isEmpty ? apps : apps.filter {
+        let candidates = usageFilter == .all ? apps : unusedApps(usageFilter)
+        let matching = search.isEmpty ? candidates : candidates.filter {
             $0.name.localizedStandardContains(search) || ($0.bundleIdentifier?.localizedStandardContains(search) ?? false)
         }
         switch sortOrder {
@@ -191,6 +225,48 @@ final class ApplicationsViewModel {
     }
 
     var totalAppBytes: Int64 { sizes.values.reduce(0, +) }
+
+    /// Known size of some apps. Apps still being measured count as nothing.
+    func bytes(of apps: [InstalledApp]) -> Int64 {
+        apps.reduce(0) { $0 + (sizes[$1.path] ?? 0) }
+    }
+
+    // MARK: - Startup items
+
+    /// Finds launch agents, launch daemons and app login items.
+    func loadStartupItems() {
+        startupTask?.cancel()
+        startupState = .loading
+        let finder = startupFinder
+        let home = homeDirectory
+        let apps = apps
+        startupTask = Task { [weak self] in
+            let listing = await finder.startupItems(home: home, apps: apps)
+            guard !Task.isCancelled, let self else { return }
+            self.startupItems = listing.items
+            self.startupUnreadableFolders = listing.unreadableFolders
+            self.startupState = .loaded
+        }
+    }
+
+    /// Waits for startup items to load. Used by tests.
+    func waitForStartupItems() async {
+        await startupTask?.value
+    }
+
+    /// Startup items matching the search, by where they are.
+    var startupGroups: [(scope: StartupItem.Scope, items: [StartupItem])] {
+        let search = searchText.trimmingCharacters(in: .whitespaces)
+        let matching = search.isEmpty ? startupItems : startupItems.filter {
+            $0.label.localizedStandardContains(search) || ($0.ownerName?.localizedStandardContains(search) ?? false)
+        }
+        return StartupItem.Scope.allCases.compactMap { scope in
+            let items = matching.filter { $0.scope == scope }
+            return items.isEmpty ? nil : (scope, items)
+        }
+    }
+
+    var brokenStartupItems: [StartupItem] { startupItems.filter(\.isBroken) }
 
     // MARK: - Support files
 
@@ -353,7 +429,7 @@ final class ApplicationsViewModel {
         if support.contains(where: { $0.fileKind.isProtectedByMacOS }) {
             notes.append("macOS protects app containers and may ask you to allow MacCare to move them.")
         }
-        if support.contains(where: { $0.fileKind == .launchAgents }) {
+        if support.contains(where: { $0.fileKind == .launchAgents }) || paths.contains(where: startupPaths.contains) {
             notes.append("Background tasks stop after you log out or restart.")
         }
 
@@ -373,6 +449,10 @@ final class ApplicationsViewModel {
         supportItems.removeAll { removed.contains($0.path) }
         leftovers = leftovers.map { $0.removing(paths: removed) }.filter { !$0.items.isEmpty }
         leftoverSelection.subtract(removed)
+        // Items moved to the Trash, and items inside an app that was uninstalled.
+        startupItems.removeAll { item in
+            removed.contains(item.path) || removed.contains { item.path.hasPrefix($0 + "/") }
+        }
         for path in removed { sizes.removeValue(forKey: path) }
     }
 }

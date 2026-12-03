@@ -160,7 +160,10 @@ struct LargestItemsCard: View {
 struct CleanupInsightsCard: View {
     let summary: ScanSummary?
     let activity: DashboardViewModel.CleanupActivity?
+    /// Apps not opened in six months, once Applications has listed them.
+    var unusedApps: (count: Int, bytes: Int64)? = nil
     let onNavigate: (SidebarItem) -> Void
+    var onShowUnusedApps: () -> Void = {}
 
     var body: some View {
         Card(title: "Cleanup Insights", systemImage: "sparkles") {
@@ -190,6 +193,9 @@ struct CleanupInsightsCard: View {
                 Divider()
                 insightRow(title: "Developer storage", detail: "Not analyzed yet", systemImage: "hammer", destination: .developerCleanup)
                 Divider()
+                insightRow(title: "Unused apps", detail: unusedAppsDetail, systemImage: "app.dashed", action: onShowUnusedApps)
+                    .accessibilityIdentifier("dashboard.unusedApps")
+                Divider()
                 insightRow(title: "Recent cleanups", detail: activityDetail, systemImage: "clock.arrow.circlepath", destination: .cleanupHistory)
             }
         }
@@ -204,6 +210,13 @@ struct CleanupInsightsCard: View {
         return text
     }
 
+    private var unusedAppsDetail: String {
+        guard let unusedApps else { return "See apps you haven't opened in 6 months" }
+        if unusedApps.count == 0 { return "You've opened every app in the last 6 months" }
+        let apps = "\(unusedApps.count.formatted()) \(unusedApps.count == 1 ? "app" : "apps") not opened in 6 months"
+        return unusedApps.bytes > 0 ? "\(apps), \(unusedApps.bytes.formattedBytes)" : apps
+    }
+
     private var largeFilesDetail: String {
         guard let summary else { return "Run a scan first" }
         let threshold = summary.largeFileThreshold.formattedBytes
@@ -213,9 +226,11 @@ struct CleanupInsightsCard: View {
     }
 
     private func insightRow(title: String, detail: String, systemImage: String, destination: SidebarItem) -> some View {
-        Button {
-            onNavigate(destination)
-        } label: {
+        insightRow(title: title, detail: detail, systemImage: systemImage) { onNavigate(destination) }
+    }
+
+    private func insightRow(title: String, detail: String, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             HStack(spacing: 10) {
                 Image(systemName: systemImage)
                     .frame(width: 20)

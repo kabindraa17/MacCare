@@ -43,7 +43,16 @@ struct DashboardView: View {
                             if let comparison = appState.scan.latestComparison { appState.showInFinder(change, of: comparison) }
                         }
                     )
-                    CleanupInsightsCard(summary: summary, activity: appState.dashboard.cleanupActivity) { appState.selection = $0 }
+                    CleanupInsightsCard(
+                        summary: summary,
+                        activity: appState.dashboard.cleanupActivity,
+                        unusedApps: unusedApps,
+                        onNavigate: { appState.selection = $0 },
+                        onShowUnusedApps: {
+                            appState.applications.showUnusedApps()
+                            appState.selection = .applications
+                        }
+                    )
                 }
             }
             .padding(20)
@@ -59,6 +68,14 @@ struct DashboardView: View {
             appState.dashboard.refresh()
             Task { await appState.trash.refreshIfStale() }
         }
+    }
+
+    /// Apps not opened in six months, once Applications has listed them and macOS recorded use.
+    private var unusedApps: (count: Int, bytes: Int64)? {
+        let applications = appState.applications
+        guard applications.appsState == .loaded, applications.isUsageRecorded else { return nil }
+        let unused = applications.unusedApps(.notOpenedIn6Months)
+        return (unused.count, applications.bytes(of: unused))
     }
 
     private func rescanLocation(for summary: ScanSummary?) -> ScanLocation? {
