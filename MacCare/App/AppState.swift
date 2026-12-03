@@ -30,6 +30,8 @@ final class AppState {
     let trash: TrashReminderModel
     /// Everything in the Trash, with Put Back and Delete.
     let trashBin: TrashViewModel
+    /// How startup items and apps are signed, and macOS's own protections.
+    let security: SecurityCheckViewModel
     /// File actions and selection for the Storage Analyzer.
     let analyzerFiles: FileOperationsModel
     /// File actions and selection for the File Browser.
@@ -50,10 +52,12 @@ final class AppState {
     let smartCareFiles: FileOperationsModel
     /// File actions and selection for Similar Photos.
     let similarPhotosFiles: FileOperationsModel
+    /// File actions and selection for Security Check.
+    let securityFiles: FileOperationsModel
 
     /// Every feature's file operations, for keeping selections consistent.
     private var allOperations: [FileOperationsModel] {
-        [analyzerFiles, browserFiles, largeFilesFiles, duplicatesFiles, junkFiles, developerFiles, applicationsFiles, diagnosticsFiles, smartCareFiles, similarPhotosFiles]
+        [analyzerFiles, browserFiles, largeFilesFiles, duplicatesFiles, junkFiles, developerFiles, applicationsFiles, diagnosticsFiles, smartCareFiles, similarPhotosFiles, securityFiles]
     }
 
     /// Features whose selections refer to the current scan result.
@@ -122,6 +126,7 @@ final class AppState {
         diagnosticsFiles = makeOperations(.diagnostics)
         smartCareFiles = makeOperations(.smartCare)
         similarPhotosFiles = makeOperations(.similarPhotos)
+        securityFiles = makeOperations(.securityCheck)
 
         duplicates = DuplicatesViewModel(
             selection: duplicatesFiles.selection,
@@ -165,6 +170,12 @@ final class AppState {
             history: history,
             actions: container.fileActions
         )
+        security = SecurityCheckViewModel(
+            inventory: container.applicationInventory,
+            checker: container.signatureChecker,
+            protectionReader: container.protectionReader,
+            homeDirectory: container.homeDirectory
+        )
 
         duplicatesFiles.adviser = { [weak self] in self?.duplicates.advice(for: $0) ?? .none }
         junkFiles.adviser = { [weak self] in self?.junk.advice(for: $0) ?? .none }
@@ -173,6 +184,7 @@ final class AppState {
         diagnosticsFiles.adviser = { [weak self] in self?.diagnostics.advice(for: $0) ?? .none }
         smartCareFiles.adviser = { [weak self] in self?.smartCare.advice(for: $0) ?? .none }
         similarPhotosFiles.adviser = { [weak self] in self?.similarPhotos.advice(for: $0) ?? .none }
+        securityFiles.adviser = { [weak self] in self?.security.advice(for: $0) ?? .none }
 
         for operations in allOperations {
             operations.onItemsTrashed = { [weak self] in self?.itemsMovedToTrash($0) }
@@ -181,6 +193,7 @@ final class AppState {
         let locations = locations
         let settings = settings
         applications.grantedRoots = { await locations.openAllAccess() }
+        security.grantedRoots = { await locations.openAllAccess() }
         history.grantedRoots = { await locations.openAllAccess() }
         history.protectedFolders = { settings.preferences.protectedFolders }
         history.onHistoryChanged = { [weak self] in
@@ -380,6 +393,7 @@ final class AppState {
         similarPhotos.itemsWereRemoved(paths)
         browser.itemsWereRemoved(paths)
         applications.itemsWereRemoved(paths)
+        security.itemsWereRemoved(paths)
         Task {
             await dashboard.loadCleanupActivity()
             await history.load()

@@ -10,14 +10,20 @@ protocol StartupItemFinding: Sendable {
 actor StartupItemInventory: StartupItemFinding {
     /// Folders outside apps, with their scope.
     private let systemFolders: [(URL, StartupItem.Scope)]
+    /// Whether to list items whose label starts with `com.apple.`. Startup leaves them out as parts
+    /// of macOS; Security Check lists them, since software that wants to look like part of macOS
+    /// uses such names, and checks who signed them.
+    private let includesAppleLabels: Bool
 
     init(
         systemFolders: [(URL, StartupItem.Scope)] = [
             (URL(filePath: "/Library/LaunchAgents", directoryHint: .isDirectory), .allUsers),
             (URL(filePath: "/Library/LaunchDaemons", directoryHint: .isDirectory), .system),
-        ]
+        ],
+        includesAppleLabels: Bool = false
     ) {
         self.systemFolders = systemFolders
+        self.includesAppleLabels = includesAppleLabels
     }
 
     func startupItems(home: URL, apps: [InstalledApp]) -> StartupListing {
@@ -53,7 +59,7 @@ actor StartupItemInventory: StartupItemFinding {
             guard let plist = NSDictionary(contentsOf: file) as? [String: Any] else { continue }
             let label = plist["Label"] as? String ?? file.deletingPathExtension().lastPathComponent
             // Apple's own background tasks are part of macOS.
-            if label.lowercased().hasPrefix("com.apple.") { continue }
+            if !includesAppleLabels && label.lowercased().hasPrefix("com.apple.") { continue }
             let modified = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
             listing.items.append(StartupItem.launchItem(
                 plist: plist, url: file, scope: scope, appURL: appURL, apps: apps,

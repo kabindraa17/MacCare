@@ -13,6 +13,9 @@ enum Fixture {
     static let similarPhoto = "Beach.png"
     static let similarPhotoSmall = "Beach small.png"
     static let differentPhoto = "Mountain.png"
+    /// Launch agents Security Check flags.
+    static let hiddenHelperAgent = "com.example.HiddenHelper"
+    static let appleNamedAgent = "com.apple.fixture.updater"
 }
 
 /// Sidebar items, by the accessibility identifier suffix set in `RootView`.
@@ -30,6 +33,7 @@ enum Sidebar: String, CaseIterable {
     case cleanupHistory
     case trash
     case diagnostics
+    case securityCheck
     case settings
 
     var title: String {
@@ -47,6 +51,7 @@ enum Sidebar: String, CaseIterable {
         case .cleanupHistory: "Cleanup History"
         case .trash: "Trash"
         case .diagnostics: "System Diagnostics"
+        case .securityCheck: "Security Check"
         case .settings: "Settings"
         }
     }
