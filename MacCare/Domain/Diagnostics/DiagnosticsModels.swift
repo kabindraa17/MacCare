@@ -2,7 +2,7 @@ import Darwin
 import Foundation
 
 /// How urgent a diagnostic finding is.
-enum HealthLevel: Int, Comparable, Sendable {
+enum HealthLevel: Int, Comparable, Codable, Sendable {
     case good
     case notice
     case warning

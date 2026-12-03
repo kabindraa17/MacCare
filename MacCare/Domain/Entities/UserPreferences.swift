@@ -59,6 +59,19 @@ struct UserPreferences: Codable, Equatable, Sendable {
     /// Folders MacCare never moves to the Trash, together with everything inside them. Absolute paths.
     var protectedFolders: [String] = []
     var historyRetention: HistoryRetention = .forever
+    /// Show free space and quick actions in the menu bar.
+    var showInMenuBar = true
+    var lowStorageAlert: LowStorageAlert = .off
+    var automaticScanFrequency: AutomaticScanFrequency = .never
+    /// The scan location automatic scans use. `nil` until you choose one.
+    var automaticScanLocationID: UUID?
+    /// Report what Smart Care found after each automatic scan.
+    var notifyAfterAutomaticScan = true
+
+    /// Settings that send notifications are on.
+    var needsNotifications: Bool {
+        lowStorageAlert != .off || (automaticScanFrequency != .never && notifyAfterAutomaticScan)
+    }
 
     static let largeFileSizeChoices: [Int64] = [10_000_000, 50_000_000, 100_000_000, 250_000_000, 500_000_000, 1_000_000_000]
     static let oldFileDayChoices: [Int?] = [nil, 30, 90, 180, 365, 730]
@@ -75,6 +88,11 @@ struct UserPreferences: Codable, Equatable, Sendable {
         excludedFolders = (try? container.decodeIfPresent([String].self, forKey: .excludedFolders)) ?? defaults.excludedFolders
         protectedFolders = (try? container.decodeIfPresent([String].self, forKey: .protectedFolders)) ?? defaults.protectedFolders
         historyRetention = (try? container.decodeIfPresent(HistoryRetention.self, forKey: .historyRetention)) ?? defaults.historyRetention
+        showInMenuBar = (try? container.decodeIfPresent(Bool.self, forKey: .showInMenuBar)) ?? defaults.showInMenuBar
+        lowStorageAlert = (try? container.decodeIfPresent(LowStorageAlert.self, forKey: .lowStorageAlert)) ?? defaults.lowStorageAlert
+        automaticScanFrequency = (try? container.decodeIfPresent(AutomaticScanFrequency.self, forKey: .automaticScanFrequency)) ?? defaults.automaticScanFrequency
+        automaticScanLocationID = (try? container.decodeIfPresent(UUID.self, forKey: .automaticScanLocationID)) ?? defaults.automaticScanLocationID
+        notifyAfterAutomaticScan = (try? container.decodeIfPresent(Bool.self, forKey: .notifyAfterAutomaticScan)) ?? defaults.notifyAfterAutomaticScan
     }
 
     /// Options for the next scan.

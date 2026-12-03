@@ -20,7 +20,8 @@ struct MacCareApp: App {
     }
 
     var body: some Scene {
-        WindowGroup("MacCare") {
+        // One main window: the menu bar and notifications bring it back instead of adding more.
+        WindowGroup("MacCare", id: AppState.mainWindowID) {
             RootView()
                 .environment(appState)
                 .frame(minWidth: 960, minHeight: 620)
@@ -30,10 +31,29 @@ struct MacCareApp: App {
         }
         .commands {
             SidebarCommands()
+            CommandGroup(replacing: .newItem) {}
             CommandGroup(replacing: .appSettings) {
                 Button("Settings…") { appState.selection = .settings }
                     .keyboardShortcut(",", modifiers: .command)
             }
         }
+
+        MenuBarExtra(isInserted: showsMenuBarExtra) {
+            MenuBarContentView()
+                .environment(appState)
+        } label: {
+            MenuBarLabel()
+                .environment(appState)
+        }
+        .menuBarExtraStyle(.window)
+    }
+
+    /// Follows the setting, which also turns off when you drag the icon out of the menu bar.
+    private var showsMenuBarExtra: Binding<Bool> {
+        let settings = appState.settings
+        return Binding(
+            get: { settings.isLoaded && settings.preferences.showInMenuBar },
+            set: { shown in settings.update { $0.showInMenuBar = shown } }
+        )
     }
 }

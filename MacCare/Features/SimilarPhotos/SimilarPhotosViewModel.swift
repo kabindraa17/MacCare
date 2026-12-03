@@ -34,6 +34,13 @@ final class SimilarPhotosViewModel {
         self.homeDirectory = homeDirectory
     }
 
+    /// When the current search finished, if it found any similar photos. A new scan clears them,
+    /// so automatic scans wait a while after this.
+    var resultsDate: Date? {
+        if case .finished(let report) = phase, !report.groups.isEmpty { return report.generatedAt }
+        return nil
+    }
+
     var isSearching: Bool {
         if case .searching = phase { return true }
         return false

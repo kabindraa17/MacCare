@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Observation
 
@@ -24,6 +25,9 @@ final class AppState {
     let diagnostics: DiagnosticsViewModel
     let smartCare: SmartCareViewModel
     let similarPhotos: SimilarPhotosViewModel
+    let monitoring: MonitoringModel
+    /// What from MacCare's cleanups is still waiting in the Trash.
+    let trash: TrashReminderModel
     /// File actions and selection for the Storage Analyzer.
     let analyzerFiles: FileOperationsModel
     /// File actions and selection for the File Browser.
@@ -56,10 +60,22 @@ final class AppState {
     }
 
     @ObservationIgnored private var didBootstrap = false
+    /// Opens a new main window. Set by views, which are the only place SwiftUI offers it.
+    @ObservationIgnored var openMainWindowAction: (() -> Void)?
+    /// The automatic scan running now, which reports what it found when it finishes.
+    @ObservationIgnored private var automaticScanTask: Task<Void, Never>?
+    /// When an automatic scan last started, and of which folder. The next one waits a full interval
+    /// after it, so a scan you stop, or one that fails, isn't started again on every check.
+    @ObservationIgnored private(set) var lastAutomaticScanAttempt: (locationID: UUID, date: Date)?
+    private let homeDirectory: URL
+
+    /// The scene identifier of the main window.
+    static let mainWindowID = "main"
 
     init(container: DependencyContainer) {
         let errors = ErrorCenter()
         self.errors = errors
+        homeDirectory = container.homeDirectory
         settings = SettingsModel(repository: container.preferencesRepository, errors: errors)
         locations = ScanLocationsModel(
             repository: container.locationRepository,
@@ -134,6 +150,12 @@ final class AppState {
             homeDirectory: container.homeDirectory
         )
 
+        monitoring = MonitoringModel(
+            volumeInfo: container.volumeInfo, notifier: container.notifier,
+            loginItem: container.loginItem, alertStore: container.alertStore
+        )
+        trash = TrashReminderModel(history: container.historyRepository, restorer: container.trashRestorer, actions: container.fileActions)
+
         duplicatesFiles.adviser = { [weak self] in self?.duplicates.advice(for: $0) ?? .none }
         junkFiles.adviser = { [weak self] in self?.junk.advice(for: $0) ?? .none }
         developerFiles.adviser = { [weak self] in self?.developer.advice(for: $0) ?? .none }
@@ -152,10 +174,23 @@ final class AppState {
         history.grantedRoots = { await locations.openAllAccess() }
         history.protectedFolders = { settings.preferences.protectedFolders }
         history.onHistoryChanged = { [weak self] in
-            Task { await self?.dashboard.loadCleanupActivity() }
+            Task {
+                await self?.dashboard.loadCleanupActivity()
+                await self?.trash.refresh()
+            }
         }
         history.onItemsRestored = { [weak self] in self?.browser.itemsWereRestored($0) }
         settings.onChange = { [weak self] old in self?.settingsChanged(from: old) }
+        monitoring.preferences = { settings.preferences }
+        monitoring.scanConditions = { [weak self] in
+            self?.automaticScanConditions($0) ?? AutomaticScanConditions(
+                frequency: .never, location: nil, isLocationAvailable: false, lastScan: nil,
+                isScanning: false, isAppActive: true, hasCheckedItems: false, isBusy: false
+            )
+        }
+        monitoring.startAutomaticScan = { [weak self] in self?.startAutomaticScan(of: $0) }
+        monitoring.trashReminder = { [weak self] in self?.trash.reminder }
+        container.notifier.onOpen = { [weak self] destination in self?.open(destination: destination) }
 
         scan.announce = Announcer.announce
         duplicates.announce = Announcer.announce
@@ -179,6 +214,91 @@ final class AppState {
         await dashboard.loadCleanupActivity()
         analyzer.ensureSelection(in: locations.locations)
         browser.ensureSelection(in: locations.locations)
+        await trash.refresh()
+        await monitoring.refreshPermission()
+        monitoring.refreshLoginItem()
+        monitoring.start()
+        // You empty the Trash in Finder, so check again whenever you come back to MacCare.
+        NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                Task { await self.trash.refreshIfStale() }
+            }
+        }
+        (monitoring.notifier as? SystemNotifier)?.deliverPendingOpen()
+    }
+
+    // MARK: - Windows and notifications
+
+    /// Brings the main window to the front, opening it if it was closed.
+    func showMainWindow() {
+        // A hidden app's windows aren't visible, so unhide first or a second window would open.
+        if NSApp.isHidden { NSApp.unhide(nil) }
+        NSApp.activate()
+        let window = NSApp.windows.first {
+            $0.identifier?.rawValue.hasPrefix(Self.mainWindowID) == true && ($0.isVisible || $0.isMiniaturized)
+        }
+        if let window {
+            if window.isMiniaturized { window.deminiaturize(nil) }
+            window.makeKeyAndOrderFront(nil)
+        } else {
+            openMainWindowAction?()
+        }
+    }
+
+    /// Shows a section of the main window, as when you click a notification.
+    func open(destination: String?) {
+        if let item = destination.flatMap(SidebarItem.init(rawValue:)) {
+            selection = item
+        }
+        showMainWindow()
+    }
+
+    // MARK: - Automatic scans
+
+    /// What stands in the way of an automatic scan. A new scan clears every checkbox and replaces
+    /// the result you may be looking at, so it waits until MacCare is in the background, nothing
+    /// is checked, and nothing else is running.
+    func automaticScanConditions(_ preferences: UserPreferences) -> AutomaticScanConditions {
+        let location = locations.location(id: preferences.automaticScanLocationID)
+        let isBusy = allOperations.contains { $0.isCleanupRunning }
+            || duplicates.isSearching || similarPhotos.isSearching || history.isRestoring
+            || automaticScanTask != nil
+        return AutomaticScanConditions(
+            frequency: preferences.automaticScanFrequency,
+            location: location,
+            isLocationAvailable: location.map { locations.unavailable[$0.id] == nil } ?? false,
+            lastScan: location.flatMap { location in
+                scan.recentSummaries.first { $0.locationID == location.id }?.scannedAt
+            },
+            isScanning: scan.isScanning,
+            isAppActive: NSApp.isActive,
+            hasCheckedItems: scanResultOperations.contains { !$0.selection.isEmpty },
+            isBusy: isBusy,
+            lastAttempt: lastAutomaticScanAttempt.flatMap { $0.locationID == location?.id ? $0.date : nil },
+            lastSearchResults: [duplicates.resultsDate, similarPhotos.resultsDate].compactMap { $0 }.max()
+        )
+    }
+
+    /// Scans a location in the background, then reports what Smart Care found.
+    private func startAutomaticScan(of location: ScanLocation) {
+        guard !scan.isScanning else { return }
+        lastAutomaticScanAttempt = (location.id, Date())
+        startScan(of: location, showAnalyzer: false)
+        automaticScanTask = Task { [weak self] in
+            guard let self else { return }
+            defer { self.automaticScanTask = nil }
+            await self.scan.waitForCurrentScan()
+            guard case .completed(let scanned, let result) = self.scan.phase, scanned.id == location.id,
+                  self.settings.preferences.notifyAfterAutomaticScan else { return }
+            let report = try? await SmartCareReport.build(result: result, homeDirectory: self.homeDirectory)
+            await self.monitoring.notifier.post(.automaticScanFinished(location: location.displayName, report: report))
+        }
+    }
+
+    /// Waits for the automatic scan and its notification. Used by tests.
+    func waitForAutomaticScan() async {
+        await automaticScanTask?.value
     }
 
     /// Starts scanning a location. A new scan starts a new selection session in every feature
@@ -219,6 +339,7 @@ final class AppState {
         Task {
             await dashboard.loadCleanupActivity()
             await history.load()
+            await trash.refresh()
         }
     }
 
@@ -230,6 +351,14 @@ final class AppState {
         }
         if new.historyRetention != old.historyRetention {
             Task { await history.applyRetention(new.historyRetention) }
+        }
+        if new.needsNotifications && !old.needsNotifications {
+            Task { await monitoring.requestPermissionIfNeeded() }
+        }
+        if new.lowStorageAlert != old.lowStorageAlert
+            || new.automaticScanFrequency != old.automaticScanFrequency
+            || new.automaticScanLocationID != old.automaticScanLocationID {
+            Task { await monitoring.check() }
         }
     }
 }

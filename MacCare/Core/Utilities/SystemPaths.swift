@@ -26,6 +26,16 @@ enum SystemSettingsLink {
             Logger.app.error("Failed to open the Full Disk Access pane in System Settings")
         }
     }
+
+    /// Opens MacCare's page in System Settings > Notifications.
+    @MainActor
+    static func openNotifications() {
+        let id = Bundle.main.bundleIdentifier ?? "com.kabindra.MacCare"
+        guard let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(id)") else { return }
+        if !NSWorkspace.shared.open(url) {
+            Logger.app.error("Failed to open the Notifications pane in System Settings")
+        }
+    }
 }
 
 extension Logger {
