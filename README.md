@@ -20,10 +20,10 @@ Under active development, in phases.
 | 6. Polish | Performance, accessibility, error handling | Done |
 | 7. Smart Care | One-step cleanup, similar photos, more junk types, end-to-end UI tests | Done |
 | 8. Menu Bar and Monitoring | Menu bar, low-storage notifications, automatic scans, opening at login, Trash reminder | Done |
-| 9. Scan Comparison | What grew or shrank since the previous scan of a folder | In progress |
-| 10. Unused Apps and Startup Items | Apps not opened in months, launch agents and login items | In progress |
-| 11. Trash | What's in the Trash, Put Back, and Delete for good | In progress |
-| 12. Security Check | How startup items and apps are signed, where they run from, and macOS's own protections | In progress |
+| 9. Scan Comparison | What grew or shrank since the previous scan of a folder | Done |
+| 10. Unused Apps and Startup Items | Apps not opened in months, launch agents and login items | Done |
+| 11. Trash | What's in the Trash, Put Back, and Delete for good | Done |
+| 12. Security Check | How startup items and apps are signed, where they run from, and macOS's own protections | Done |
 
 ## Requirements
 
