@@ -17,7 +17,7 @@ enum SidebarSection: String, CaseIterable, Identifiable {
     var items: [SidebarItem] {
         switch self {
         case .overview: [.dashboard, .smartCare, .storageAnalyzer]
-        case .cleanup: [.smartJunk, .duplicates, .similarPhotos, .largeOldFiles, .developerCleanup]
+        case .cleanup: [.smartJunk, .duplicates, .similarPhotos, .largeOldFiles, .cloudDownloads, .developerCleanup]
         case .management: [.fileBrowser, .applications, .cleanupHistory, .trash]
         case .health: [.diagnostics, .securityCheck, .settings]
         }
@@ -32,6 +32,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
     case duplicates
     case similarPhotos
     case largeOldFiles
+    case cloudDownloads
     case developerCleanup
     case fileBrowser
     case applications
@@ -52,6 +53,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         case .duplicates: "Duplicate Finder"
         case .similarPhotos: "Similar Photos"
         case .largeOldFiles: "Large & Old Files"
+        case .cloudDownloads: "iCloud Downloads"
         case .developerCleanup: "Developer Cleanup"
         case .fileBrowser: "File Browser"
         case .applications: "Applications"
@@ -72,6 +74,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         case .duplicates: "square.on.square"
         case .similarPhotos: "photo.on.rectangle.angled"
         case .largeOldFiles: "doc.badge.clock"
+        case .cloudDownloads: "icloud.and.arrow.down"
         case .developerCleanup: "hammer"
         case .fileBrowser: "folder"
         case .applications: "square.grid.2x2"
@@ -86,7 +89,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
     /// Modules that show results from the latest scan, so they show scan progress too.
     var usesScanResults: Bool {
         switch self {
-        case .smartCare, .storageAnalyzer, .largeOldFiles, .smartJunk, .duplicates, .similarPhotos, .developerCleanup, .diagnostics: true
+        case .smartCare, .storageAnalyzer, .largeOldFiles, .cloudDownloads, .smartJunk, .duplicates, .similarPhotos, .developerCleanup, .diagnostics: true
         default: false
         }
     }

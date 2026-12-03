@@ -63,6 +63,12 @@ struct UITestFixture {
     let storage: URL
 
     static let homeName = "UITestHome"
+    /// The fixture's stand-in for iCloud Drive, inside its Home folder.
+    static let cloudFolder = "Library/Mobile Documents/com~apple~CloudDocs"
+    /// A file the fixture reports as safely in iCloud.
+    static let cloudFileName = "Keynote Export.mov"
+    /// A file the fixture reports as not uploaded, because iCloud storage is full.
+    static let notUploadedFileName = "Field Recording.wav"
 
     /// Builds a fresh fixture. Earlier runs are removed first, since only one app instance runs
     /// UI tests at a time.
@@ -132,6 +138,11 @@ struct UITestFixture {
         try writeScript(updater)
         try writeAgent("com.apple.fixture.updater", ["ProgramArguments": ["/bin/sh", updater.path]])
         try writeAgent("com.example.FixtureClock", ["Program": "/usr/bin/true"])
+
+        // iCloud Downloads: two files over the 10 MB default in the stand-in for iCloud Drive.
+        // `UITestCloudFiles` reports where each stands in iCloud.
+        try writeFile("\(Self.cloudFolder)/\(Self.cloudFileName)", megabytes: 12, seed: 9)
+        try writeFile("\(Self.cloudFolder)/\(Self.notUploadedFileName)", megabytes: 11, seed: 10)
     }
 
     private func writeScript(_ url: URL) throws {
@@ -305,6 +316,31 @@ actor UITestScanLocationRepository: ScanLocationRepository {
     }
 }
 
+/// Reports the fixture's iCloud Drive files as in iCloud, or as not uploaded because storage is
+/// full, and removes downloads by remembering them, since the fixture isn't really in iCloud.
+final class UITestCloudFiles: CloudStatusReading, CloudDownloadRemoving, @unchecked Sendable {
+    let cloudFolder: String
+    private let lock = NSLock()
+    private var removed: Set<String> = []
+
+    init(home: URL) {
+        cloudFolder = home.appending(path: UITestFixture.cloudFolder).path
+    }
+
+    func snapshot(of url: URL) -> CloudFileSnapshot? {
+        guard url.path.hasPrefix(cloudFolder + "/"), !lock.withLock({ removed.contains(url.path) }),
+              let values = try? url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey]) else { return nil }
+        let state: CloudFileState = url.lastPathComponent == UITestFixture.notUploadedFileName
+            ? .notUploaded(reason: "Your iCloud storage is full")
+            : .inCloud
+        return CloudFileSnapshot(state: state, modificationDate: values.contentModificationDate, fileSize: values.fileSize.map(Int64.init))
+    }
+
+    func removeDownload(of url: URL) throws {
+        _ = lock.withLock { removed.insert(url.path) }
+    }
+}
+
 extension DependencyContainer {
     /// Wiring for UI tests: real scanning, cleanup and restore code, pointed at the fixture.
     static func uiTesting(fixture: UITestFixture) -> DependencyContainer {
@@ -312,6 +348,7 @@ extension DependencyContainer {
         let history = FileCleanupHistoryRepository(storeURL: fixture.storage.appending(path: "cleanup-history.json"))
         let access = LocationAccessRegistry(repository: locations)
         let preferences = InMemoryPreferencesRepository()
+        let cloudFiles = UITestCloudFiles(home: fixture.home)
         return DependencyContainer(
             scanner: FileSystemScanner(),
             volumeInfo: VolumeInfoService(),
@@ -330,6 +367,8 @@ extension DependencyContainer {
             preferencesRepository: preferences,
             folderSnapshots: FileFolderSnapshotRepository(storeURL: fixture.storage.appending(path: "folder-snapshots.json")),
             trashFolder: fixture.trash,
+            cloudStatusReader: cloudFiles,
+            cloudDownloadRemover: cloudFiles,
             homeDirectory: fixture.home
         )
     }

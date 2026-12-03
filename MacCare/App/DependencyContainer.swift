@@ -30,6 +30,8 @@ final class DependencyContainer {
     let alertStore: any LowStorageAlertStoring
     let signatureChecker: any CodeSignatureChecking
     let protectionReader: any SystemProtectionReading
+    let cloudStatusReader: any CloudStatusReading
+    let cloudDownloadRemover: any CloudDownloadRemoving
     /// The user's home folder, where cleanup rules look for caches, logs and developer files.
     let homeDirectory: URL
 
@@ -60,6 +62,8 @@ final class DependencyContainer {
         trashFolder: URL? = nil,
         signatureChecker: any CodeSignatureChecking = CodeSignatureChecker(),
         protectionReader: any SystemProtectionReading = SystemProtectionReader(),
+        cloudStatusReader: any CloudStatusReading = CloudStatusReader(),
+        cloudDownloadRemover: any CloudDownloadRemoving = CloudDownloadRemover(),
         homeDirectory: URL = SystemPaths.realHomeDirectory
     ) {
         self.scanner = scanner
@@ -88,6 +92,8 @@ final class DependencyContainer {
         self.trashFolder = trashFolder ?? homeDirectory.appending(path: ".Trash", directoryHint: .isDirectory)
         self.signatureChecker = signatureChecker
         self.protectionReader = protectionReader
+        self.cloudStatusReader = cloudStatusReader
+        self.cloudDownloadRemover = cloudDownloadRemover
         self.homeDirectory = homeDirectory
     }
 

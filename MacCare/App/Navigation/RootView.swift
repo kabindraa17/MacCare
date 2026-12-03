@@ -51,6 +51,8 @@ struct RootView: View {
             FileBrowserView()
         case .largeOldFiles:
             LargeOldFilesView()
+        case .cloudDownloads:
+            CloudDownloadsView()
         case .duplicates:
             DuplicatesView()
         case .similarPhotos:
