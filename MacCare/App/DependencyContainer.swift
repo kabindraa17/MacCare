@@ -7,6 +7,7 @@ final class DependencyContainer {
     let volumeInfo: any VolumeInfoProviding
     let locationRepository: any ScanLocationRepository
     let summaryRepository: any ScanSummaryRepository
+    let folderSnapshots: any FolderSnapshotRepository
     let historyRepository: any CleanupHistoryRepository
     let locationAccess: any LocationAccessProviding
     let directoryLister: any DirectoryListing
@@ -51,6 +52,7 @@ final class DependencyContainer {
         notifier: (any UserNotifying)? = nil,
         loginItem: (any LoginItemManaging)? = nil,
         alertStore: (any LowStorageAlertStoring)? = nil,
+        folderSnapshots: (any FolderSnapshotRepository)? = nil,
         homeDirectory: URL = SystemPaths.realHomeDirectory
     ) {
         self.scanner = scanner
@@ -75,11 +77,12 @@ final class DependencyContainer {
         self.notifier = notifier ?? SilentNotifier()
         self.loginItem = loginItem ?? InMemoryLoginItem()
         self.alertStore = alertStore ?? InMemoryLowStorageAlertStore()
+        self.folderSnapshots = folderSnapshots ?? InMemoryFolderSnapshotRepository()
         self.homeDirectory = homeDirectory
     }
 
     var scanLocationUseCase: ScanLocationUseCase {
-        ScanLocationUseCase(scanner: scanner, access: locationAccess, summaries: summaryRepository)
+        ScanLocationUseCase(scanner: scanner, access: locationAccess, summaries: summaryRepository, snapshots: folderSnapshots)
     }
 
     /// Production wiring. Data lives in Application Support, which resolves to the app's
@@ -108,7 +111,8 @@ final class DependencyContainer {
             preferencesRepository: preferences,
             notifier: SystemNotifier(),
             loginItem: SystemLoginItem(),
-            alertStore: UserDefaultsLowStorageAlertStore()
+            alertStore: UserDefaultsLowStorageAlertStore(),
+            folderSnapshots: FileFolderSnapshotRepository(storeURL: storageDirectory.appending(path: "folder-snapshots.json"))
         )
     }
 }

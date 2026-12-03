@@ -68,6 +68,7 @@ final class AppState {
     /// after it, so a scan you stop, or one that fails, isn't started again on every check.
     @ObservationIgnored private(set) var lastAutomaticScanAttempt: (locationID: UUID, date: Date)?
     private let homeDirectory: URL
+    private let fileActions: any FileActionsPerforming
 
     /// The scene identifier of the main window.
     static let mainWindowID = "main"
@@ -76,6 +77,7 @@ final class AppState {
         let errors = ErrorCenter()
         self.errors = errors
         homeDirectory = container.homeDirectory
+        fileActions = container.fileActions
         settings = SettingsModel(repository: container.preferencesRepository, errors: errors)
         locations = ScanLocationsModel(
             repository: container.locationRepository,
@@ -86,6 +88,7 @@ final class AppState {
         scan = ScanSessionModel(
             useCase: container.scanLocationUseCase,
             summaries: container.summaryRepository,
+            snapshots: container.folderSnapshots,
             errors: errors
         )
         dashboard = DashboardViewModel(volumeInfo: container.volumeInfo, history: container.historyRepository)
@@ -292,7 +295,8 @@ final class AppState {
             guard case .completed(let scanned, let result) = self.scan.phase, scanned.id == location.id,
                   self.settings.preferences.notifyAfterAutomaticScan else { return }
             let report = try? await SmartCareReport.build(result: result, homeDirectory: self.homeDirectory)
-            await self.monitoring.notifier.post(.automaticScanFinished(location: location.displayName, report: report))
+            let comparison = self.scan.latestComparison.flatMap { $0.scanID == result.id ? $0 : nil }
+            await self.monitoring.notifier.post(.automaticScanFinished(location: location.displayName, report: report, comparison: comparison))
         }
     }
 
@@ -324,6 +328,35 @@ final class AppState {
         if analyzer.showItem(atPath: path, in: result) {
             selection = .storageAnalyzer
         }
+    }
+
+    /// Whether a change from the scan comparison can open in the Storage Analyzer. Only the latest
+    /// result is kept in memory, so after relaunching, changes open in Finder instead.
+    func canShowInAnalyzer(_ comparison: ScanComparison) -> Bool {
+        if case .completed(_, let result) = scan.phase { return result.id == comparison.scanID }
+        return false
+    }
+
+    /// Opens a folder from the scan comparison in the Storage Analyzer, or the nearest folder above
+    /// it that's still there.
+    func showInAnalyzer(_ change: ScanComparison.Change, of comparison: ScanComparison) {
+        guard case .completed(let location, let result) = scan.phase, result.id == comparison.scanID else { return }
+        analyzer.selectedLocationID = location.id
+        analyzer.displayMode = .list
+        analyzer.openFolder(relativePath: change.path, in: result)
+        selection = .storageAnalyzer
+    }
+
+    /// Shows a folder from the scan comparison in Finder, or the nearest folder above it that's
+    /// still there.
+    func showInFinder(_ change: ScanComparison.Change, of comparison: ScanComparison) {
+        guard let summary = scan.lastSummary, summary.id == comparison.scanID else { return }
+        let root = URL(filePath: summary.rootPath, directoryHint: .isDirectory)
+        var url = root.appending(path: change.path, directoryHint: .isDirectory)
+        while url.path.count > root.path.count, !FileManager.default.fileExists(atPath: url.path) {
+            url = url.deletingLastPathComponent()
+        }
+        fileActions.revealInFinder([url])
     }
 
     /// Keeps every view consistent after items move to the Trash, whichever feature moved them.

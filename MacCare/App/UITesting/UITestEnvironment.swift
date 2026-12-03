@@ -294,6 +294,7 @@ extension DependencyContainer {
             fileActions: WorkspaceFileActions(),
             folderPicker: UITestFolderPicker(folder: fixture.home),
             preferencesRepository: preferences,
+            folderSnapshots: FileFolderSnapshotRepository(storeURL: fixture.storage.appending(path: "folder-snapshots.json")),
             homeDirectory: fixture.home
         )
     }

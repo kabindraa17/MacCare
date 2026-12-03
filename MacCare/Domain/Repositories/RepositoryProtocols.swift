@@ -41,3 +41,10 @@ protocol ScanSummaryRepository: Sendable {
     func loadRecent() async throws -> [ScanSummary]
     func save(_ summary: ScanSummary) async throws
 }
+
+/// Stores the folder sizes of recent scans, so a scan can be compared with the one before it.
+protocol FolderSnapshotRepository: Sendable {
+    /// Snapshots of one scan location, newest first.
+    func snapshots(for locationID: UUID) async throws -> [FolderSnapshot]
+    func save(_ snapshot: FolderSnapshot) async throws
+}

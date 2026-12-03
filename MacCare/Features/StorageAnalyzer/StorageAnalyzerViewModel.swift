@@ -122,6 +122,23 @@ final class StorageAnalyzerViewModel {
         return true
     }
 
+    /// Opens the folder at `relativePath` below the root, such as "Library/Caches". If it's no
+    /// longer in the result, opens the nearest folder above it that is. Returns true when the folder
+    /// itself was opened.
+    @discardableResult
+    func openFolder(relativePath: String, in result: ScanResult) -> Bool {
+        let components = relativePath.split(separator: "/").map(String.init)
+        var names: [String] = []
+        var folder = result.root
+        for name in components {
+            guard let next = folder.children.first(where: { $0.name == name && $0.isContainer }) else { break }
+            names.append(name)
+            folder = next
+        }
+        setPath(names, for: result)
+        return names.count == components.count
+    }
+
     /// Children of `node` in the current sort order. Cached so large folders aren't re-sorted on every redraw.
     func sortedChildren(of node: FileNode) -> [FileNode] {
         if let cache = sortCache, cache.node === node, cache.order == sortOrder {
