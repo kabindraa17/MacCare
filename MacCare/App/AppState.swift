@@ -32,6 +32,8 @@ final class AppState {
     let trashBin: TrashViewModel
     /// How startup items and apps are signed, and macOS's own protections.
     let security: SecurityCheckViewModel
+    /// Downloaded files safely in iCloud, whose downloads can be removed.
+    let cloud: CloudDownloadsViewModel
     /// File actions and selection for the Storage Analyzer.
     let analyzerFiles: FileOperationsModel
     /// File actions and selection for the File Browser.
@@ -170,6 +172,11 @@ final class AppState {
             history: history,
             actions: container.fileActions
         )
+        cloud = CloudDownloadsViewModel(
+            reader: container.cloudStatusReader,
+            remover: container.cloudDownloadRemover,
+            actions: container.fileActions
+        )
         security = SecurityCheckViewModel(
             inventory: container.applicationInventory,
             checker: container.signatureChecker,
@@ -194,6 +201,8 @@ final class AppState {
         let settings = settings
         applications.grantedRoots = { await locations.openAllAccess() }
         security.grantedRoots = { await locations.openAllAccess() }
+        cloud.grantedRoots = { await locations.openAllAccess() }
+        cloud.protectedFolders = { settings.preferences.protectedFolders }
         history.grantedRoots = { await locations.openAllAccess() }
         history.protectedFolders = { settings.preferences.protectedFolders }
         history.onHistoryChanged = { [weak self] in
@@ -222,6 +231,7 @@ final class AppState {
         duplicates.announce = Announcer.announce
         similarPhotos.announce = Announcer.announce
         trashBin.announce = Announcer.announce
+        cloud.announce = Announcer.announce
         history.announce = Announcer.announce
         for operations in allOperations {
             operations.announce = Announcer.announce
@@ -289,7 +299,7 @@ final class AppState {
     func automaticScanConditions(_ preferences: UserPreferences) -> AutomaticScanConditions {
         let location = locations.location(id: preferences.automaticScanLocationID)
         let isBusy = allOperations.contains { $0.isCleanupRunning }
-            || duplicates.isSearching || similarPhotos.isSearching || history.isRestoring
+            || duplicates.isSearching || similarPhotos.isSearching || history.isRestoring || cloud.isRemoving
             || automaticScanTask != nil
         return AutomaticScanConditions(
             frequency: preferences.automaticScanFrequency,
@@ -300,7 +310,7 @@ final class AppState {
             },
             isScanning: scan.isScanning,
             isAppActive: NSApp.isActive,
-            hasCheckedItems: scanResultOperations.contains { !$0.selection.isEmpty },
+            hasCheckedItems: scanResultOperations.contains { !$0.selection.isEmpty } || !cloud.checkedFiles.isEmpty,
             isBusy: isBusy,
             lastAttempt: lastAutomaticScanAttempt.flatMap { $0.locationID == location?.id ? $0.date : nil },
             lastSearchResults: [duplicates.resultsDate, similarPhotos.resultsDate].compactMap { $0 }.max()
@@ -341,6 +351,7 @@ final class AppState {
         }
         duplicates.reset()
         similarPhotos.reset()
+        cloud.reset()
         scan.options = settings.preferences.scanOptions
         scan.start(location)
     }
@@ -394,6 +405,7 @@ final class AppState {
         browser.itemsWereRemoved(paths)
         applications.itemsWereRemoved(paths)
         security.itemsWereRemoved(paths)
+        cloud.itemsWereRemoved(paths)
         Task {
             await dashboard.loadCleanupActivity()
             await history.load()

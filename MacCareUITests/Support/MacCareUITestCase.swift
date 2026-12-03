@@ -16,6 +16,9 @@ enum Fixture {
     /// Launch agents Security Check flags.
     static let hiddenHelperAgent = "com.example.HiddenHelper"
     static let appleNamedAgent = "com.apple.fixture.updater"
+    /// iCloud Downloads: a file safely in iCloud, and one that isn't uploaded.
+    static let cloudFile = "Keynote Export.mov"
+    static let notUploadedFile = "Field Recording.wav"
 }
 
 /// Sidebar items, by the accessibility identifier suffix set in `RootView`.
@@ -27,6 +30,7 @@ enum Sidebar: String, CaseIterable {
     case duplicates
     case similarPhotos
     case largeOldFiles
+    case cloudDownloads
     case developerCleanup
     case fileBrowser
     case applications
@@ -45,6 +49,7 @@ enum Sidebar: String, CaseIterable {
         case .duplicates: "Duplicate Finder"
         case .similarPhotos: "Similar Photos"
         case .largeOldFiles: "Large & Old Files"
+        case .cloudDownloads: "iCloud Downloads"
         case .developerCleanup: "Developer Cleanup"
         case .fileBrowser: "File Browser"
         case .applications: "Applications"

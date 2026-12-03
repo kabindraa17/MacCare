@@ -24,6 +24,7 @@ Under active development, in phases.
 | 10. Unused Apps and Startup Items | Apps not opened in months, launch agents and login items | Done |
 | 11. Trash | What's in the Trash, Put Back, and Delete for good | Done |
 | 12. Security Check | How startup items and apps are signed, where they run from, and macOS's own protections | Done |
+| 13. iCloud Downloads | Remove downloads of files safely in iCloud, and find files that aren't uploaded | In progress |
 
 ## Requirements
 
@@ -191,6 +192,16 @@ MacCare/
   checks; Finder knows where other items came from, so those get Show in Finder. Delete is the only
   permanent action in MacCare: it asks first, naming the items and their size, then deletes an
   item only if it's directly inside the Trash folder and is still the item that was listed.
+- iCloud Downloads lists files from the latest scan, at least 10 MB by default, that are downloaded
+  copies of files stored in iCloud Drive or another cloud service, using the status macOS keeps
+  for each one (reading it never downloads anything). Removing a download frees its space; the file
+  stays in iCloud and downloads again when opened. Only files fully uploaded with nothing waiting
+  can be checked, and right before each one MacCare checks again that it's in a granted folder, not
+  in a protected one, still fully uploaded and unchanged; macOS also refuses for anything not
+  uploaded. Nothing is deleted or moved to the Trash. If macOS doesn't let MacCare remove a
+  download, the results say so and show the files in Finder, where Remove Download works. Files
+  that aren't uploaded, for example because iCloud storage is full, are called out with the reason,
+  since this Mac has the only copy.
 - Security Check isn't an antivirus: it reports facts MacCare checked and never calls anything
   malware. It checks who signed each startup item's program (including items named like parts of
   macOS, which Startup leaves out) and each app, offline, with the Security framework, and rates
