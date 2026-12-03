@@ -30,6 +30,9 @@ final class FileNode: Identifiable, Sendable {
         static let otherVolume = Flags(rawValue: 1 << 3)
         /// Scanning stopped because the folder was nested too deeply.
         static let depthLimited = Flags(rawValue: 1 << 4)
+        /// Stored only in iCloud or another cloud service, not on this Mac, so it takes no space
+        /// here. Its contents weren't listed, since listing it would download it.
+        static let cloudOnly = Flags(rawValue: 1 << 5)
     }
 
     let name: String

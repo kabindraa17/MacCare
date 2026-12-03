@@ -8,6 +8,11 @@ import UniformTypeIdentifiers
 /// - Hard links are detected by file identifier; only the first link contributes allocated size.
 /// - Mount points for other volumes are not descended into.
 /// - Unreadable folders and files are recorded as `ScanIssue`s and the scan continues.
+/// - Folders stored only in iCloud or another cloud service ("dataless") are never opened: listing
+///   one makes macOS download it first, which can take minutes or hang. They take no space on this
+///   Mac, so they're recorded as cloud-only with no size.
+/// - File categories come from file name extensions. Asking for each file's content type costs a
+///   lookup per file, about a third of the time on a warm disk.
 /// - Cancellation is checked for every directory entry.
 actor FileSystemScanner: FileSystemScanning {
     static let resourceKeys: [URLResourceKey] = [
@@ -21,12 +26,29 @@ actor FileSystemScanner: FileSystemScanning {
         .fileAllocatedSizeKey,
         .totalFileAllocatedSizeKey,
         .contentModificationDateKey,
-        .contentTypeKey,
         .fileIdentifierKey,
     ]
     private static let resourceKeySet = Set(resourceKeys)
 
-    init() {}
+    /// Whether a folder is stored only in the cloud. Replaced in tests, since only macOS can mark
+    /// a folder that way.
+    private let isCloudOnly: @Sendable (URL) -> Bool
+
+    init(isCloudOnly: @escaping @Sendable (URL) -> Bool = FileSystemScanner.isDataless) {
+        self.isCloudOnly = isCloudOnly
+    }
+
+    /// `SF_DATALESS`: the item's contents are in the cloud, and reading them downloads them.
+    private static let datalessFlag: UInt32 = 0x4000_0000
+
+    /// Checks the cloud-only flag without opening or downloading anything.
+    static func isDataless(_ url: URL) -> Bool {
+        var info = stat()
+        let result = url.withUnsafeFileSystemRepresentation { path in
+            path.map { lstat($0, &info) } ?? -1
+        }
+        return result == 0 && info.st_flags & datalessFlag != 0
+    }
 
     func scan(
         root: URL,
@@ -88,7 +110,7 @@ actor FileSystemScanner: FileSystemScanning {
         let kind: FileNode.Kind = values.isPackage == true ? .package : .directory
         var flags: FileNode.Flags = values.isHidden == true ? [.hidden] : []
         // A package such as an .app gives all of its contents its category.
-        let ownCategory = kind == .package ? FileCategory.classify(values.contentType) : .other
+        let ownCategory = kind == .package ? context.category(of: url) : .other
         let category = inheritedCategory ?? ownCategory
         let categoryForChildren = inheritedCategory ?? (ownCategory == .other ? nil : ownCategory)
 
@@ -99,6 +121,17 @@ actor FileSystemScanner: FileSystemScanning {
                 kind: .depthLimitReached,
                 message: "Folders are nested more than \(context.options.maxDepth) levels deep. Contents weren't scanned."
             ))
+            return .container(
+                name: name, kind: kind, category: category, flags: flags,
+                modificationDate: values.contentModificationDate, children: []
+            )
+        }
+
+        // Listing a folder that's only in the cloud downloads it first, which can take minutes or
+        // never finish. It takes no space here, so record it without opening it.
+        if isCloudOnly(url) {
+            flags.insert(.cloudOnly)
+            context.statistics.cloudOnlyFolderCount += 1
             return .container(
                 name: name, kind: kind, category: category, flags: flags,
                 modificationDate: values.contentModificationDate, children: []
@@ -174,7 +207,7 @@ actor FileSystemScanner: FileSystemScanning {
                 continue
             }
 
-            let fileCategory = categoryForChildren ?? FileCategory.classify(entryValues.contentType)
+            let fileCategory = categoryForChildren ?? context.category(of: entry)
             children.append(makeLeaf(name: entryName, kind: .file, values: entryValues, category: fileCategory, context: context))
         }
 
@@ -237,6 +270,18 @@ private final class ScanContext {
     var totalIssueCount = 0
     var seenFileIdentifiers = Set<UInt64>()
     var allocatedBytesSeen: Int64 = 0
+    /// Categories by lowercased file name extension, worked out once per extension.
+    private var categoriesByExtension: [String: FileCategory] = [:]
+
+    /// The category for an item, from its file name extension.
+    func category(of url: URL) -> FileCategory {
+        let pathExtension = url.pathExtension.lowercased()
+        guard !pathExtension.isEmpty else { return .other }
+        if let known = categoriesByExtension[pathExtension] { return known }
+        let category = FileCategory.classify(UTType(filenameExtension: pathExtension))
+        categoriesByExtension[pathExtension] = category
+        return category
+    }
 
     private var lastEmit: ContinuousClock.Instant?
     private var entriesSinceClockCheck = 0

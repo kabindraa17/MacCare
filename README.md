@@ -82,7 +82,11 @@ MacCare/
 └── Shared/         Reusable SwiftUI components and extensions
 ```
 
-- Filesystem scanning runs in a background actor and can be cancelled.
+- Filesystem scanning runs in a background actor and can be cancelled. Folders stored only in
+  iCloud or another cloud service (marked "dataless" by macOS) are never opened, since listing one
+  makes macOS download it first, which can take minutes or hang. They take no space on this Mac, so
+  they're shown with an iCloud badge and no size. File categories come from name extensions rather
+  than a content-type lookup per file.
 - Large & Old Files and the Storage Analyzer's treemap work from the latest scan result, so
   changing a filter never rescans the disk. Filtering runs in the background against an index built
   once per result. Packages such as apps and photo libraries are listed as single items, never

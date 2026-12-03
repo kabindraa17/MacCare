@@ -104,6 +104,29 @@ struct ScanStatistics: Sendable, Codable, Equatable {
     var largeFileBytes: Int64 = 0
     /// Allocated bytes per category, counting files only.
     var categoryAllocatedBytes: [FileCategory: Int64] = [:]
+    /// Folders and packages stored only in the cloud, which weren't opened.
+    var cloudOnlyFolderCount = 0
+
+    init() {}
+
+    /// Decoded leniently, so summaries saved before a counter was added still load.
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        func value<T: Decodable>(_ key: CodingKeys, _ fallback: T) -> T {
+            (try? container.decodeIfPresent(T.self, forKey: key)) ?? fallback
+        }
+        fileCount = value(.fileCount, 0)
+        directoryCount = value(.directoryCount, 0)
+        symlinkCount = value(.symlinkCount, 0)
+        hiddenItemCount = value(.hiddenItemCount, 0)
+        hardLinkDuplicateCount = value(.hardLinkDuplicateCount, 0)
+        excludedItemCount = value(.excludedItemCount, 0)
+        skippedVolumeCount = value(.skippedVolumeCount, 0)
+        largeFileCount = value(.largeFileCount, 0)
+        largeFileBytes = value(.largeFileBytes, Int64(0))
+        categoryAllocatedBytes = value(.categoryAllocatedBytes, [:])
+        cloudOnlyFolderCount = value(.cloudOnlyFolderCount, 0)
+    }
 }
 
 /// The complete result of scanning one folder.
