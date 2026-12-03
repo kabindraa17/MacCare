@@ -28,6 +28,8 @@ final class AppState {
     let monitoring: MonitoringModel
     /// What from MacCare's cleanups is still waiting in the Trash.
     let trash: TrashReminderModel
+    /// Everything in the Trash, with Put Back and Delete.
+    let trashBin: TrashViewModel
     /// File actions and selection for the Storage Analyzer.
     let analyzerFiles: FileOperationsModel
     /// File actions and selection for the File Browser.
@@ -158,6 +160,11 @@ final class AppState {
             loginItem: container.loginItem, alertStore: container.alertStore
         )
         trash = TrashReminderModel(history: container.historyRepository, restorer: container.trashRestorer, actions: container.fileActions)
+        trashBin = TrashViewModel(
+            service: TrashFolderService(trashFolder: container.trashFolder, sizer: container.folderSizer),
+            history: history,
+            actions: container.fileActions
+        )
 
         duplicatesFiles.adviser = { [weak self] in self?.duplicates.advice(for: $0) ?? .none }
         junkFiles.adviser = { [weak self] in self?.junk.advice(for: $0) ?? .none }
@@ -193,11 +200,15 @@ final class AppState {
         }
         monitoring.startAutomaticScan = { [weak self] in self?.startAutomaticScan(of: $0) }
         monitoring.trashReminder = { [weak self] in self?.trash.reminder }
+        trashBin.onItemsDeleted = { [weak self] _ in
+            Task { await self?.trash.refresh() }
+        }
         container.notifier.onOpen = { [weak self] destination in self?.open(destination: destination) }
 
         scan.announce = Announcer.announce
         duplicates.announce = Announcer.announce
         similarPhotos.announce = Announcer.announce
+        trashBin.announce = Announcer.announce
         history.announce = Announcer.announce
         for operations in allOperations {
             operations.announce = Announcer.announce

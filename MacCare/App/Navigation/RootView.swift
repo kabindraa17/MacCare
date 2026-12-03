@@ -63,6 +63,8 @@ struct RootView: View {
             ApplicationsView()
         case .cleanupHistory:
             CleanupHistoryView()
+        case .trash:
+            TrashView()
         case .diagnostics:
             DiagnosticsView()
         case .settings:

@@ -18,7 +18,7 @@ enum SidebarSection: String, CaseIterable, Identifiable {
         switch self {
         case .overview: [.dashboard, .smartCare, .storageAnalyzer]
         case .cleanup: [.smartJunk, .duplicates, .similarPhotos, .largeOldFiles, .developerCleanup]
-        case .management: [.fileBrowser, .applications, .cleanupHistory]
+        case .management: [.fileBrowser, .applications, .cleanupHistory, .trash]
         case .health: [.diagnostics, .settings]
         }
     }
@@ -36,6 +36,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
     case fileBrowser
     case applications
     case cleanupHistory
+    case trash
     case diagnostics
     case settings
 
@@ -54,6 +55,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         case .fileBrowser: "File Browser"
         case .applications: "Applications"
         case .cleanupHistory: "Cleanup History"
+        case .trash: "Trash"
         case .diagnostics: "System Diagnostics"
         case .settings: "Settings"
         }
@@ -72,6 +74,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         case .fileBrowser: "folder"
         case .applications: "square.grid.2x2"
         case .cleanupHistory: "clock.arrow.circlepath"
+        case .trash: "trash"
         case .diagnostics: "stethoscope"
         case .settings: "gearshape"
         }
