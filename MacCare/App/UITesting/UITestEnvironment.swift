@@ -122,6 +122,29 @@ struct UITestFixture {
         ]
         try plist.write(to: agent)
 
+        // Security Check: an unsigned helper in a hidden folder that no app claims, a script with
+        // an Apple-style name, and an agent that runs one of Apple's own programs.
+        let support = home.appending(path: "Library/Application Support", directoryHint: .isDirectory)
+        let helper = support.appending(path: ".fixture-helper/helper")
+        try writeScript(helper)
+        try writeAgent("com.example.HiddenHelper", ["Program": helper.path])
+        let updater = support.appending(path: "FixtureUpdater/update.sh")
+        try writeScript(updater)
+        try writeAgent("com.apple.fixture.updater", ["ProgramArguments": ["/bin/sh", updater.path]])
+        try writeAgent("com.example.FixtureClock", ["Program": "/usr/bin/true"])
+    }
+
+    private func writeScript(_ url: URL) throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("#!/bin/sh\nexit 0\n".utf8).write(to: url)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+    }
+
+    private func writeAgent(_ label: String, _ keys: [String: Any]) throws {
+        var plist = keys
+        plist["Label"] = label
+        plist["RunAtLoad"] = true
+        try (plist as NSDictionary).write(to: home.appending(path: "Library/LaunchAgents/\(label).plist"))
     }
 
     private enum Scene {

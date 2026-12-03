@@ -67,6 +67,8 @@ struct RootView: View {
             TrashView()
         case .diagnostics:
             DiagnosticsView()
+        case .securityCheck:
+            SecurityCheckView()
         case .settings:
             SettingsView()
         }

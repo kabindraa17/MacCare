@@ -76,6 +76,9 @@ struct StartupItem: Identifiable, Sendable, Hashable {
     let ownerName: String?
     let ownerMatch: OwnerMatch?
     let modificationDate: Date?
+    /// The arguments it starts its program with. When the program is a shell or another
+    /// interpreter, these say which script or command it runs.
+    var arguments: [String] = []
 
     var id: String { url.path }
     var path: String { url.path }
@@ -129,7 +132,8 @@ struct StartupItem: Identifiable, Sendable, Hashable {
             isDisabled: plist["Disabled"] as? Bool ?? false,
             ownerName: owner?.name,
             ownerMatch: owner?.match,
-            modificationDate: modificationDate
+            modificationDate: modificationDate,
+            arguments: Array((plist["ProgramArguments"] as? [String] ?? []).dropFirst())
         )
     }
 

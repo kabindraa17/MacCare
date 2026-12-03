@@ -23,6 +23,7 @@ Under active development, in phases.
 | 9. Scan Comparison | What grew or shrank since the previous scan of a folder | In progress |
 | 10. Unused Apps and Startup Items | Apps not opened in months, launch agents and login items | In progress |
 | 11. Trash | What's in the Trash, Put Back, and Delete for good | In progress |
+| 12. Security Check | How startup items and apps are signed, where they run from, and macOS's own protections | In progress |
 
 ## Requirements
 
@@ -186,6 +187,21 @@ MacCare/
   checks; Finder knows where other items came from, so those get Show in Finder. Delete is the only
   permanent action in MacCare: it asks first, naming the items and their size, then deletes an
   item only if it's directly inside the Trash folder and is still the item that was listed.
+- Security Check isn't an antivirus: it reports facts MacCare checked and never calls anything
+  malware. It checks who signed each startup item's program (including items named like parts of
+  macOS, which Startup leaves out) and each app, offline, with the Security framework, and rates
+  what it finds Needs Attention, Unusual or Looks Normal, with the reasons. Needs Attention means
+  a broken signature, an unsigned program no app claims, an Apple-style name not signed by Apple, a
+  program in a temporary or shared folder, a script in your own folders, or a command that
+  downloads or decodes something. A startup item belongs to an app when it's inside it, named
+  after it, or signed by the same developer team. Homebrew's programs are explained, not flagged.
+  The first check reads each app's program; Check Every File also checks everything inside apps.
+  Signatures are never cached, since an app's folder keeps its date when a file inside it changes.
+  Without the network, notarization usually can't be confirmed, so it's only mentioned when it is.
+  It also shows whether XProtect (its version and when it was updated), FileVault, System
+  Integrity Protection, Gatekeeper, the firewall and security responses are on, from files and the
+  tools macOS includes; anything the sandbox blocks says "Can't check". Only items in your own
+  Library folder can be moved to the Trash, through the usual review.
 - System Diagnostics rates startup-disk free space (counting purgeable space macOS can free), and
   from the latest scan lists broken symbolic links (checked on disk; links MacCare can't follow are
   counted, not reported as broken), unfinished downloads, unreadable items, and how much the Trash
