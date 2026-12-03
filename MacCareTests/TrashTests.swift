@@ -182,7 +182,7 @@ struct TrashViewModelTests {
         #expect(model.items.count == 2, "Nothing is deleted until you confirm")
         #expect(model.deletionSummary([notes]).hasSuffix("will be deleted immediately. You can't undo this."))
 
-        await model.confirmDeletion()
+        await model.confirmDeletion([notes])
         #expect(model.pendingDeletion == nil)
         #expect(model.items.map(\.name) == ["Someone Else's.zip"])
         #expect(deleted == [notes.path])
@@ -196,8 +196,19 @@ struct TrashViewModelTests {
         defer { withExtendedLifetime(fixture) {} }
         model.requestDeletion(of: model.items)
         model.pendingDeletion = nil
-        await model.confirmDeletion()
+        await model.confirmDeletion([])
         #expect(model.items.count == 2)
+    }
+
+    @Test func confirmingDeletesEvenAfterTheConfirmationIsDismissed() async throws {
+        let (fixture, model, _, _) = try await setUp()
+        defer { withExtendedLifetime(fixture) {} }
+        let notes = try #require(model.items.first { $0.name == "Notes.txt" })
+        model.requestDeletion(of: [notes])
+        // SwiftUI dismisses the alert, clearing what it showed, before its button's action runs.
+        model.pendingDeletion = nil
+        await model.confirmDeletion([notes])
+        #expect(model.items.map(\.name) == ["Someone Else's.zip"])
     }
 
     @Test func summarizesWhatWillBeDeleted() async throws {

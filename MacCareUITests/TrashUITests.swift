@@ -27,6 +27,12 @@ final class TrashUITests: MacCareUITestCase {
 
     private var emptyTrash: XCUIElement { text("The Trash Is Empty") }
 
+    /// A SwiftUI alert. On macOS it's attached to the window, so it appears as a sheet labelled
+    /// “alert” rather than as an alert.
+    private var alert: XCUIElement {
+        app.sheets.matching(NSPredicate(format: "label == 'alert'")).firstMatch
+    }
+
     func testPuttingBackAnItemMacCareMoved() {
         trashScratchNotesAndOpenTrash()
         XCTAssertTrue(
@@ -36,7 +42,7 @@ final class TrashUITests: MacCareUITestCase {
 
         cell(named: Fixture.scratchNotes).click()
         waitFor(app.buttons["Put Back"], timeout: 5).click()
-        let done = waitFor(app.alerts.firstMatch, timeout: 10, "Put Back should report what it did")
+        let done = waitFor(alert, timeout: 10, "Put Back should report what it did")
         XCTAssertTrue(done.staticTexts["Put Back 1 Item"].exists)
         done.buttons["OK"].click()
 
@@ -50,7 +56,7 @@ final class TrashUITests: MacCareUITestCase {
         cell(named: Fixture.scratchNotes).click()
         app.buttons["trash.delete"].click()
 
-        let confirm = waitFor(app.alerts.firstMatch, timeout: 5, "Deleting should ask first")
+        let confirm = waitFor(alert, timeout: 5, "Deleting should ask first")
         XCTAssertTrue(confirm.staticTexts["Delete “\(Fixture.scratchNotes)” Permanently?"].exists)
         XCTAssertTrue(
             confirm.staticTexts.matching(NSPredicate(format: "value CONTAINS %@", "You can't undo this.")).firstMatch.exists,
@@ -64,7 +70,7 @@ final class TrashUITests: MacCareUITestCase {
 
         // Then confirm.
         app.buttons["trash.delete"].click()
-        waitFor(app.alerts.firstMatch, timeout: 5).buttons["Delete Permanently"].click()
+        waitFor(alert, timeout: 5).buttons["Delete Permanently"].click()
         waitFor(emptyTrash, timeout: 10, "The item should be gone for good")
     }
 }

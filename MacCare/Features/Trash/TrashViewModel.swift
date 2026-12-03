@@ -139,10 +139,11 @@ final class TrashViewModel {
         pendingDeletion = targets
     }
 
-    /// Deletes the items you confirmed, for good.
-    func confirmDeletion() async {
-        guard let targets = pendingDeletion, !isWorking else { return }
+    /// Deletes the items you confirmed, for good. The confirmation passes the items it showed:
+    /// SwiftUI dismisses it, which clears `pendingDeletion`, before this runs.
+    func confirmDeletion(_ targets: [TrashItem]) async {
         pendingDeletion = nil
+        guard !targets.isEmpty, !isWorking else { return }
         isWorking = true
         defer { isWorking = false }
         let results = await service.delete(targets)

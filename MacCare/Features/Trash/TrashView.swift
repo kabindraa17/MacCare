@@ -8,7 +8,10 @@ struct TrashView: View {
     var body: some View {
         @Bindable var model = appState.trashBin
 
-        content(model)
+        // The alerts sit on a container that stays put while the content switches between the list
+        // and the empty state, each on its own view so they never compete. Put Back empties the list
+        // at the moment its result is shown.
+        ZStack { content(model) }
             .navigationTitle("Trash")
             .toolbar {
                 ToolbarItemGroup {
@@ -38,13 +41,13 @@ struct TrashView: View {
                 isPresented: Binding(get: { model.pendingDeletion != nil }, set: { if !$0 { model.pendingDeletion = nil } }),
                 presenting: model.pendingDeletion
             ) { targets in
-                Button("Delete Permanently", role: .destructive) { Task { await model.confirmDeletion() } }
+                Button("Delete Permanently", role: .destructive) { Task { await model.confirmDeletion(targets) } }
                     .accessibilityIdentifier("trash.confirmDelete")
                 Button("Cancel", role: .cancel) { model.pendingDeletion = nil }
             } message: { targets in
                 Text(model.deletionSummary(targets))
             }
-            .alert(
+            .background { Color.clear.alert(
                 "Some Items Weren't Deleted",
                 isPresented: Binding(get: { model.deletionResults != nil }, set: { if !$0 { model.deletionResults = nil } }),
                 presenting: model.deletionResults
@@ -55,8 +58,8 @@ struct TrashView: View {
                     if case .failed(let reason) = result.outcome { return "“\(result.item.name)”: \(reason)" }
                     return ""
                 }.joined(separator: "\n"))
-            }
-            .alert(
+            } }
+            .background { Color.clear.alert(
                 putBackTitle(model.putBackResults),
                 isPresented: Binding(get: { model.putBackResults != nil }, set: { if !$0 { model.putBackResults = nil } }),
                 presenting: model.putBackResults
@@ -67,7 +70,7 @@ struct TrashView: View {
                     if case .failed(let reason) = result.outcome { return "“\(result.record.name)”: \(reason)" }
                     return ""
                 }.joined(separator: "\n"))
-            }
+            } }
     }
 
     @ViewBuilder
