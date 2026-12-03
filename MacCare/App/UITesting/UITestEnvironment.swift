@@ -121,6 +121,7 @@ struct UITestFixture {
             "RunAtLoad": true,
         ]
         try plist.write(to: agent)
+
     }
 
     private enum Scene {
@@ -305,6 +306,7 @@ extension DependencyContainer {
             folderPicker: UITestFolderPicker(folder: fixture.home),
             preferencesRepository: preferences,
             folderSnapshots: FileFolderSnapshotRepository(storeURL: fixture.storage.appending(path: "folder-snapshots.json")),
+            trashFolder: fixture.trash,
             homeDirectory: fixture.home
         )
     }

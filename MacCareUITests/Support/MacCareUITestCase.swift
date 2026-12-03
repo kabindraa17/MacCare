@@ -28,6 +28,7 @@ enum Sidebar: String, CaseIterable {
     case fileBrowser
     case applications
     case cleanupHistory
+    case trash
     case diagnostics
     case settings
 
@@ -44,6 +45,7 @@ enum Sidebar: String, CaseIterable {
         case .fileBrowser: "File Browser"
         case .applications: "Applications"
         case .cleanupHistory: "Cleanup History"
+        case .trash: "Trash"
         case .diagnostics: "System Diagnostics"
         case .settings: "Settings"
         }

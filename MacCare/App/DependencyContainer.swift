@@ -8,6 +8,8 @@ final class DependencyContainer {
     let locationRepository: any ScanLocationRepository
     let summaryRepository: any ScanSummaryRepository
     let folderSnapshots: any FolderSnapshotRepository
+    /// The Trash folder the Trash section lists and deletes from.
+    let trashFolder: URL
     let historyRepository: any CleanupHistoryRepository
     let locationAccess: any LocationAccessProviding
     let directoryLister: any DirectoryListing
@@ -53,6 +55,7 @@ final class DependencyContainer {
         loginItem: (any LoginItemManaging)? = nil,
         alertStore: (any LowStorageAlertStoring)? = nil,
         folderSnapshots: (any FolderSnapshotRepository)? = nil,
+        trashFolder: URL? = nil,
         homeDirectory: URL = SystemPaths.realHomeDirectory
     ) {
         self.scanner = scanner
@@ -78,6 +81,7 @@ final class DependencyContainer {
         self.loginItem = loginItem ?? InMemoryLoginItem()
         self.alertStore = alertStore ?? InMemoryLowStorageAlertStore()
         self.folderSnapshots = folderSnapshots ?? InMemoryFolderSnapshotRepository()
+        self.trashFolder = trashFolder ?? homeDirectory.appending(path: ".Trash", directoryHint: .isDirectory)
         self.homeDirectory = homeDirectory
     }
 

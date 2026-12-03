@@ -2,7 +2,7 @@
 
 A native macOS storage analyzer and cleanup utility built with Swift 6 and SwiftUI.
 
-MacCare helps you see what's using space on your Mac, find files that may be unnecessary, and recover space safely. You decide what happens to every file: MacCare never deletes anything permanently. Cleanup moves items to the Trash, so you can restore them in Finder.
+MacCare helps you see what's using space on your Mac, find files that may be unnecessary, and recover space safely. You decide what happens to every file. Cleanup only ever moves items to the Trash, so you can restore them. The one permanent action is **Delete** in the Trash section, which always asks first and names what it will delete.
 
 All analysis happens on your Mac. There's no account, no telemetry, and no network access.
 
@@ -22,6 +22,7 @@ Under active development, in phases.
 | 8. Menu Bar and Monitoring | Menu bar, low-storage notifications, automatic scans, opening at login, Trash reminder | Done |
 | 9. Scan Comparison | What grew or shrank since the previous scan of a folder | In progress |
 | 10. Unused Apps and Startup Items | Apps not opened in months, launch agents and login items | In progress |
+| 11. Trash | What's in the Trash, Put Back, and Delete for good | In progress |
 
 ## Requirements
 
@@ -58,7 +59,7 @@ without its window or miss a click, and tests fail for reasons that have nothing
 
 MacCare runs in the **App Sandbox**, so it can only read folders you choose with the folder picker. It remembers those folders with security-scoped bookmarks, and you can remove them any time in Settings.
 
-**Full Disk Access** is optional. Without it, macOS-protected data (such as Mail, Messages, Safari and other apps' containers) is reported as unreadable rather than estimated, and MacCare can't look inside the Trash, so Cleanup History shows "Can't check" and Put Back may need Finder.
+**Full Disk Access** is optional. Without it, macOS-protected data (such as Mail, Messages, Safari and other apps' containers) is reported as unreadable rather than estimated, and MacCare can't look inside the Trash, so Cleanup History shows "Can't check" and Put Back may need Finder. The Trash section needs it, and access to your Home folder, to list the Trash.
 
 **Notifications** are only requested when you turn on a setting that sends them: low-storage alerts, or reports after automatic scans. If you turn notifications off in System Settings, Settings in MacCare says so and links to the right page.
 
@@ -180,6 +181,11 @@ MacCare/
   never loads or unloads anything, and only items in your own Library folder can be moved to the
   Trash, which takes effect after you log out or restart. The App Sandbox doesn't let MacCare see
   which items you've allowed, or the apps that open at login, so Startup links to System Settings.
+- The Trash section lists what's directly in the Trash, as Finder shows it, with sizes and when
+  each item was trashed. Put Back works for items MacCare moved, through Cleanup History and its
+  checks; Finder knows where other items came from, so those get Show in Finder. Delete is the only
+  permanent action in MacCare: it asks first, naming the items and their size, then deletes an
+  item only if it's directly inside the Trash folder and is still the item that was listed.
 - System Diagnostics rates startup-disk free space (counting purgeable space macOS can free), and
   from the latest scan lists broken symbolic links (checked on disk; links MacCare can't follow are
   counted, not reported as broken), unfinished downloads, unreadable items, and how much the Trash
