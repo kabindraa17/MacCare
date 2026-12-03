@@ -67,6 +67,7 @@ struct SelectionBar: View {
         .overlay(alignment: .top) { Divider() }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Selection")
+        .accessibilityIdentifier("selectionBar")
     }
 }
 

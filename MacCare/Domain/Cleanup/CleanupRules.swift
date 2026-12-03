@@ -71,6 +71,14 @@ struct CleanupRule: Identifiable, Sendable {
     /// The item's name is an app's bundle identifier, as with per-app cache folders.
     var itemNameIsBundleID = false
     var rateItem: (@Sendable (String) -> ItemRating)?
+    /// Items changed more recently than this may still be in use, so they're rated more carefully.
+    var recentChange: RecentChange?
+
+    struct RecentChange: Sendable {
+        let within: TimeInterval
+        let safety: CleanupSafety
+        let note: String
+    }
 
     func admits(_ node: FileNode) -> Bool {
         guard node.kind != .symlink, kinds.contains(node.kind), !excludedNames.contains(node.name) else { return false }
@@ -156,6 +164,52 @@ enum CleanupRuleSet {
             safety: .review,
             location: .inside(["Library/Saved Application State"]),
             extensions: ["savedstate"]
+        ),
+        CleanupRule(
+            id: "junk.incompleteDownloads",
+            title: "Incomplete Downloads",
+            tool: nil,
+            systemImage: "arrow.down.circle.dotted",
+            explanation: "Downloads that stopped before they finished. Browsers can't open them, and resuming usually means starting the download again. A download that's still running looks the same, so check that your browser has finished.",
+            safety: .review,
+            location: .inside(["Downloads"]),
+            kinds: [.file, .directory, .package],
+            extensions: ["download", "crdownload", "part", "partial", "opdownload"],
+            appBundleIDs: ["com.apple.Safari", "com.google.Chrome", "org.mozilla.firefox", "com.microsoft.edgemac", "com.operasoftware.Opera", "com.brave.Browser"],
+            recentChange: .init(within: 86_400, safety: .caution, note: "Changed in the last day. It may still be downloading.")
+        ),
+        CleanupRule(
+            id: "junk.mailDownloads",
+            title: "Mail Attachment Copies",
+            tool: "Mail",
+            systemImage: "paperclip",
+            explanation: "Copies Mail saves when you open or Quick Look an attachment. Mail makes a new copy from the email the next time you open one. If you edited an attachment after opening it from Mail, your changes are saved only here, so keep anything you changed.",
+            safety: .review,
+            location: .inside(["Library/Containers/com.apple.mail/Data/Library/Mail Downloads"]),
+            appBundleIDs: ["com.apple.mail"]
+        ),
+        CleanupRule(
+            id: "junk.adobeMediaCache",
+            title: "Adobe Media Cache",
+            tool: "Adobe",
+            systemImage: "film.stack",
+            explanation: "Audio and video previews Premiere Pro, After Effects and other Adobe apps create when you import media. They're rebuilt when you open a project, which can take a while for long footage.",
+            safety: .safe,
+            location: .folders([
+                "Library/Application Support/Adobe/Common/Media Cache Files",
+                "Library/Application Support/Adobe/Common/Media Cache",
+            ]),
+            appBundleIDs: ["com.adobe.PremierePro", "com.adobe.AfterEffects", "com.adobe.Audition", "com.adobe.mediaencoder"]
+        ),
+        CleanupRule(
+            id: "junk.deviceBackups",
+            title: "iPhone & iPad Backups",
+            tool: nil,
+            systemImage: "externaldrive.badge.timemachine",
+            explanation: "Backups of your devices made with Finder. Each one can restore a device to how it was. Only remove a backup if the device is backed up to iCloud or a newer backup, or you no longer have it.",
+            safety: .caution,
+            location: .inside(["Library/Application Support/MobileSync/Backup"]),
+            kinds: [.directory]
         ),
     ]
 

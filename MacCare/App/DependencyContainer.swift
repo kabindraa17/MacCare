@@ -16,6 +16,7 @@ final class DependencyContainer {
     let fileActions: any FileActionsPerforming
     let folderPicker: any FolderPicking
     let duplicateFinder: any DuplicateFinding
+    let similarPhotoFinder: any SimilarPhotoFinding
     let runningApplications: any RunningApplicationsProviding
     let preferencesRepository: any PreferencesRepository
     let trashRestorer: any TrashRestoring
@@ -38,6 +39,7 @@ final class DependencyContainer {
         fileActions: any FileActionsPerforming,
         folderPicker: any FolderPicking,
         duplicateFinder: any DuplicateFinding = DuplicateFinder(),
+        similarPhotoFinder: any SimilarPhotoFinding = SimilarPhotoFinder(),
         runningApplications: any RunningApplicationsProviding = WorkspaceRunningApplications(),
         preferencesRepository: any PreferencesRepository = InMemoryPreferencesRepository(),
         trashRestorer: any TrashRestoring = TrashRestorer(),
@@ -58,6 +60,7 @@ final class DependencyContainer {
         self.fileActions = fileActions
         self.folderPicker = folderPicker
         self.duplicateFinder = duplicateFinder
+        self.similarPhotoFinder = similarPhotoFinder
         self.runningApplications = runningApplications
         self.preferencesRepository = preferencesRepository
         self.trashRestorer = trashRestorer

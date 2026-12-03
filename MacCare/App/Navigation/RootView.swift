@@ -39,6 +39,8 @@ struct RootView: View {
         switch item {
         case .dashboard:
             DashboardView()
+        case .smartCare:
+            SmartCareView()
         case .storageAnalyzer:
             StorageAnalyzerView()
         case .fileBrowser:
@@ -47,6 +49,8 @@ struct RootView: View {
             LargeOldFilesView()
         case .duplicates:
             DuplicatesView()
+        case .similarPhotos:
+            SimilarPhotosView()
         case .smartJunk:
             RuleCleanupView(module: .junk)
         case .developerCleanup:
@@ -74,6 +78,7 @@ private struct SidebarView: View {
                     ForEach(section.items) { item in
                         row(for: item)
                             .tag(item)
+                            .accessibilityIdentifier("sidebar.\(item.rawValue)")
                     }
                 }
             }

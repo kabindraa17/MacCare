@@ -18,6 +18,7 @@ Under active development, in phases.
 | 4. Advanced Cleanup | Duplicates (SHA-256), junk cleaner, developer cleanup | Done |
 | 5. Management and Diagnostics | Applications, cleanup history, diagnostics, settings | Done |
 | 6. Polish | Performance, accessibility, error handling | Done |
+| 7. Smart Care | One-step cleanup, similar photos, more junk types, end-to-end UI tests | Done |
 
 ## Requirements
 
@@ -33,8 +34,18 @@ Under active development, in phases.
 From the command line:
 
 ```sh
+# Unit tests
 xcodebuild -project MacCare.xcodeproj -scheme MacCare -destination 'platform=macOS' -only-testing:MacCareTests test
+
+# End-to-end UI tests (about 5 minutes; they take over the screen while they run)
+xcodebuild -project MacCare.xcodeproj -scheme MacCare -destination 'platform=macOS' -only-testing:MacCareUITests test
 ```
+
+The UI tests launch MacCare with `MACCARE_UI_TESTING=1`, which only Debug builds understand. MacCare
+then builds a throwaway Home folder inside its own container, with known large files, duplicates,
+similar photos, caches and a Node project. The folder picker returns that folder, and Move to Trash
+uses a Trash folder inside it, so the tests never touch your files or your Trash. The first run asks
+for Accessibility permission for the test runner.
 
 ## Permissions
 
@@ -70,7 +81,18 @@ MacCare/
   one module, and MacCare warns when an app that uses the items is running. Project folders such as
   `node_modules` or `build` are listed only next to their project file (`package.json`,
   `pubspec.yaml`, `build.gradle`, …), and never inside Library, hidden folders, apps or other
-  dependencies.
+  dependencies. Unfinished downloads are rated Review, or Caution if they changed in the last day,
+  since a download still running looks the same.
+- Smart Care combines the Smart Junk Cleaner, Developer Cleanup and Large & Old Files on one
+  screen for the latest scan. Items rated Safe are checked for you once per scan; everything else,
+  including large files, stays unchecked until you choose. Cleaning uses the same review and cleanup
+  engine as every other module.
+- Similar Photos makes a small thumbnail of each image with ImageIO (from the image itself, never
+  an embedded preview, which can be letterboxed or out of date) and reduces it to a 64-bit
+  difference hash, so resized, recompressed and slightly edited versions of a photo hash alike.
+  Each group is built around its highest-resolution photo, the one to keep, and every other photo
+  in it differs from that one in only a few bits, so chains of gradually changing shots are never
+  merged. Nothing is checked automatically, and photos inside a Photos library are never included.
 - The Duplicate Finder groups files from the scan by size, rules out most of them by comparing a
   sample from the start and end of each file, then confirms the rest with a full SHA-256 of their
   contents. Hashing runs in parallel in the background and can be stopped. Files that changed since

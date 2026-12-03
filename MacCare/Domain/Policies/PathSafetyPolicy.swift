@@ -17,6 +17,19 @@ enum PathNormalizer {
     static func isDescendant(_ path: String, of ancestor: String) -> Bool {
         ancestor == "/" ? path != "/" : path.hasPrefix(ancestor + "/")
     }
+
+    /// True when `path` is one of `paths` or inside one of them, for example a file whose folder
+    /// moved to the Trash. Looks up each parent folder, so it's quick for many paths.
+    static func isAtOrInside(_ path: String, anyOf paths: Set<String>) -> Bool {
+        guard !paths.isEmpty else { return false }
+        var current = path
+        while true {
+            if paths.contains(current) { return true }
+            let parent = (current as NSString).deletingLastPathComponent
+            guard !parent.isEmpty, parent != current else { return false }
+            current = parent
+        }
+    }
 }
 
 /// Hard rules that block items from being moved to the Trash, whatever the user selected.

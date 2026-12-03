@@ -87,8 +87,10 @@ private struct CleanupReviewView: View {
                 Spacer()
                 Button("Cancel", role: .cancel) { operations.dismissCleanup() }
                     .keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier("cleanup.cancel")
                 Button("Move to Trash", role: .destructive) { operations.confirmCleanup(excluding: excluded) }
                     .disabled(included.isEmpty)
+                    .accessibilityIdentifier("cleanup.confirm")
             }
         }
         .padding(20)
@@ -146,6 +148,7 @@ private struct CleanupResultView: View {
             Label {
                 Text(report.trashed.isEmpty ? "Nothing Was Moved" : "Moved \(report.trashed.count.formatted()) \(report.trashed.count == 1 ? "Item" : "Items") to the Trash")
                     .font(.title2.weight(.semibold))
+                    .accessibilityIdentifier("cleanup.resultTitle")
             } icon: {
                 Image(systemName: report.notTrashed.isEmpty ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                     .foregroundStyle(report.notTrashed.isEmpty ? .green : .orange)
@@ -188,6 +191,7 @@ private struct CleanupResultView: View {
                 Spacer()
                 Button("Done") { operations.dismissCleanup() }
                     .keyboardShortcut(.defaultAction)
+                    .accessibilityIdentifier("cleanup.done")
             }
         }
         .padding(20)

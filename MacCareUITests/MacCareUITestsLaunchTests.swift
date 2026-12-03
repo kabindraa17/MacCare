@@ -1,34 +1,26 @@
-//
-//  MacCareUITestsLaunchTests.swift
-//  MacCareUITests
-//
-//  Created by Zum on 30/11/2026.
-//
-
 import XCTest
 
-final class MacCareUITestsLaunchTests: XCTestCase {
-
+/// Keeps a screenshot of the Dashboard and of a completed scan, for reviewing layout changes.
+final class MacCareUITestsLaunchTests: MacCareUITestCase {
+    /// Off: running once per appearance makes XCUITest query every running app's state, and a
+    /// stuck third-party helper process can then fail the test after a two-minute timeout.
     override class var runsForEachTargetApplicationUIConfiguration: Bool {
-        true
+        false
     }
 
-    override func setUpWithError() throws {
-        continueAfterFailure = false
+    func testLaunch() {
+        open(.dashboard)
+        attachScreenshot(named: "Dashboard")
+
+        open(.storageAnalyzer)
+        scanFixture()
+        waitFor(row(named: "Movies"))
+        attachScreenshot(named: "Storage Analyzer")
     }
 
-    @MainActor
-    func testLaunch() throws {
-        let app = XCUIApplication()
-        app.launch()
-
-        // Insert steps here to perform after app launch but before taking a screenshot,
-        // such as logging into a test account or navigating somewhere in the app
-        // XCUIAutomation Documentation
-        // https://developer.apple.com/documentation/xcuiautomation
-
+    private func attachScreenshot(named name: String) {
         let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = "Launch Screen"
+        attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
     }

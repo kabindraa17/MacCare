@@ -16,8 +16,8 @@ enum SidebarSection: String, CaseIterable, Identifiable {
 
     var items: [SidebarItem] {
         switch self {
-        case .overview: [.dashboard, .storageAnalyzer]
-        case .cleanup: [.smartJunk, .duplicates, .largeOldFiles, .developerCleanup]
+        case .overview: [.dashboard, .smartCare, .storageAnalyzer]
+        case .cleanup: [.smartJunk, .duplicates, .similarPhotos, .largeOldFiles, .developerCleanup]
         case .management: [.fileBrowser, .applications, .cleanupHistory]
         case .health: [.diagnostics, .settings]
         }
@@ -26,9 +26,11 @@ enum SidebarSection: String, CaseIterable, Identifiable {
 
 enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
     case dashboard
+    case smartCare
     case storageAnalyzer
     case smartJunk
     case duplicates
+    case similarPhotos
     case largeOldFiles
     case developerCleanup
     case fileBrowser
@@ -42,9 +44,11 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
     var title: String {
         switch self {
         case .dashboard: "Dashboard"
+        case .smartCare: "Smart Care"
         case .storageAnalyzer: "Storage Analyzer"
         case .smartJunk: "Smart Junk Cleaner"
         case .duplicates: "Duplicate Finder"
+        case .similarPhotos: "Similar Photos"
         case .largeOldFiles: "Large & Old Files"
         case .developerCleanup: "Developer Cleanup"
         case .fileBrowser: "File Browser"
@@ -58,9 +62,11 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
     var systemImage: String {
         switch self {
         case .dashboard: "gauge.with.dots.needle.33percent"
+        case .smartCare: "wand.and.sparkles"
         case .storageAnalyzer: "chart.pie"
         case .smartJunk: "sparkles"
         case .duplicates: "square.on.square"
+        case .similarPhotos: "photo.on.rectangle.angled"
         case .largeOldFiles: "doc.badge.clock"
         case .developerCleanup: "hammer"
         case .fileBrowser: "folder"
@@ -74,7 +80,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
     /// Modules that show results from the latest scan, so they show scan progress too.
     var usesScanResults: Bool {
         switch self {
-        case .storageAnalyzer, .largeOldFiles, .smartJunk, .duplicates, .developerCleanup, .diagnostics: true
+        case .smartCare, .storageAnalyzer, .largeOldFiles, .smartJunk, .duplicates, .similarPhotos, .developerCleanup, .diagnostics: true
         default: false
         }
     }

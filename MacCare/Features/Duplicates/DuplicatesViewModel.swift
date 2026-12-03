@@ -31,6 +31,8 @@ final class DuplicatesViewModel {
     /// Reports when a search ends, for VoiceOver.
     @ObservationIgnored var announce: (String) -> Void = { _ in }
     @ObservationIgnored private var searchTask: Task<Void, Never>?
+    /// Identifies the current search. A search that was replaced or reset never updates the phase.
+    @ObservationIgnored private var searchToken = UUID()
     @ObservationIgnored private var groupIndexByPath: [String: Int] = [:]
 
     init(selection: FileSelectionModel, finder: any DuplicateFinding, homeDirectory: URL) {
@@ -78,12 +80,14 @@ final class DuplicatesViewModel {
         selection.clear()
         tableSelection = []
         groupIndexByPath = [:]
+        let token = UUID()
+        searchToken = token
         phase = .searching(resultID: resultID, DuplicateSearchProgress(stage: .sampling, filesDone: 0, fileTotal: 0, bytesDone: 0, byteTotal: 0, currentName: ""))
 
         let (stream, continuation) = AsyncStream.makeStream(of: DuplicateSearchProgress.self, bufferingPolicy: .bufferingNewest(1))
         Task { [weak self] in
             for await progress in stream {
-                guard let self, case .searching(let id, _) = self.phase, id == resultID else { continue }
+                guard let self, self.searchToken == token, case .searching = self.phase else { continue }
                 self.phase = .searching(resultID: resultID, progress)
             }
         }
@@ -94,18 +98,21 @@ final class DuplicatesViewModel {
                 let sizeGroups = try await criteria.buildSizeGroups(from: result, homeDirectory: homeDirectory)
                 let outcome = try await finder.findDuplicates(in: sizeGroups.groups) { continuation.yield($0) }
                 let report = DuplicateReport(resultID: resultID, criteria: criteria, generatedAt: Date(), sizeGroups: sizeGroups, outcome: outcome)
-                guard let self else { return }
+                try Task.checkCancellation()
+                guard let self, self.searchToken == token else { return }
                 self.setReport(report)
                 let groups = report.groups.count
                 self.announce(groups == 0
                     ? "Duplicate search finished. No duplicates found."
                     : "Duplicate search finished. \(groups.formatted()) \(groups == 1 ? "group" : "groups") of duplicates found.")
             } catch is CancellationError {
-                self?.phase = .cancelled(resultID: resultID)
-                self?.announce("Duplicate search cancelled.")
+                guard let self, self.searchToken == token else { return }
+                self.phase = .cancelled(resultID: resultID)
+                self.announce("Duplicate search cancelled.")
             } catch {
-                self?.phase = .failed(resultID: resultID, message: error.localizedDescription)
-                self?.announce("Duplicate search failed.")
+                guard let self, self.searchToken == token else { return }
+                self.phase = .failed(resultID: resultID, message: error.localizedDescription)
+                self.announce("Duplicate search failed.")
             }
         }
     }
@@ -117,6 +124,7 @@ final class DuplicatesViewModel {
     /// Forgets results and stops any search, for example when a new scan starts.
     func reset() {
         searchTask?.cancel()
+        searchToken = UUID()
         phase = .idle
         groupIndexByPath = [:]
         tableSelection = []
