@@ -26,6 +26,7 @@ Under active development, in phases.
 | 12. Security Check | How startup items and apps are signed, where they run from, and macOS's own protections | Done |
 | 13. iCloud Downloads | Remove downloads of files safely in iCloud, and find files that aren't uploaded | Done |
 | 14. Welcome and Animation | First-launch welcome guide, and animations for every feature, scanning and cleaning | Done |
+| 15. Downloads | Installers for installed apps, unpacked archives, copies, unfinished and old downloads | In progress |
 
 ## Requirements
 
@@ -209,6 +210,17 @@ MacCare/
   download, the results say so and show the files in Finder, where Remove Download works. Files
   that aren't uploaded, for example because iCloud storage is full, are called out with the reason,
   since this Mac has the only copy.
+- Downloads sorts what's directly inside the Downloads folder of the latest scan (a folder there
+  counts as one item) into installers, archives already unpacked, files downloaded more than once,
+  unfinished downloads, and downloads not added or opened in a chosen time (6 months by default),
+  each listed once. Installers (`.dmg`, `.pkg`, `.xip`, and archives named after an app) are
+  matched to the apps in `/Applications` and `~/Applications` by name, ignoring versions and words
+  like "universal" or "installer"; one newer than the installed app, or with no matching app, is
+  flagged. An archive counts as unpacked when a folder, app or file named like it is next to it.
+  Copies are confirmed by SHA-256, and the copy kept is the one without a copy number, then the
+  oldest; a copy is moved only if the kept one is still there, unchanged. When a download was
+  added comes from the file system, and when it was last opened from Spotlight. Everything goes to
+  the Trash through the usual review.
 - Security Check isn't an antivirus: it reports facts MacCare checked and never calls anything
   malware. It checks who signed each startup item's program (including items named like parts of
   macOS, which Startup leaves out) and each app, offline, with the Security framework, and rates

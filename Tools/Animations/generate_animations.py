@@ -337,6 +337,21 @@ def cloud_shape(tint):
     )
 
 
+def downloads():
+    a = badge("Downloads", GREEN)
+    tray = group(
+        path([(-26, 6), (-26, 24), (26, 24), (26, 6)], closed=False), stroke(WHITE, 7),
+    )
+    arrow = group(
+        group(rect(8, 24, 0, -10, 3), fill(WHITE)),
+        group(polygon([(-14, 0), (14, 0), (0, 14)]), fill(WHITE)),
+        p=keys((0, (0, -26)), (60, (0, -2)), (120, (0, -2))),
+        o=keys((0, 0), (15, 100), (50, 100), (65, 0), (120, 0)),
+    )
+    a.layer(tray, arrow, name="Tray")
+    return a
+
+
 def cloud_downloads():
     a = badge("iCloud Downloads", CYAN)
     arrow = group(
@@ -574,6 +589,7 @@ ANIMATIONS = {
     "duplicates": duplicates,
     "similarPhotos": similar_photos,
     "largeOldFiles": large_old_files,
+    "downloads": downloads,
     "cloudDownloads": cloud_downloads,
     "developerCleanup": developer_cleanup,
     "fileBrowser": file_browser,
