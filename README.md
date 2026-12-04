@@ -25,7 +25,7 @@ Under active development, in phases.
 | 11. Trash | What's in the Trash, Put Back, and Delete for good | Done |
 | 12. Security Check | How startup items and apps are signed, where they run from, and macOS's own protections | Done |
 | 13. iCloud Downloads | Remove downloads of files safely in iCloud, and find files that aren't uploaded | Done |
-| 14. Welcome and Animation | First-launch welcome guide, and animations for every feature, scanning and cleaning | In progress |
+| 14. Welcome and Animation | First-launch welcome guide, and animations for every feature, scanning and cleaning | Done |
 
 ## Requirements
 
