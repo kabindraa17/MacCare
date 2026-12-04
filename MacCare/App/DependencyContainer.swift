@@ -32,6 +32,8 @@ final class DependencyContainer {
     let protectionReader: any SystemProtectionReading
     let cloudStatusReader: any CloudStatusReading
     let cloudDownloadRemover: any CloudDownloadRemoving
+    /// When downloads were added and last opened.
+    let downloadUsage: any DownloadUsageReading
     /// The user's home folder, where cleanup rules look for caches, logs and developer files.
     let homeDirectory: URL
 
@@ -64,6 +66,7 @@ final class DependencyContainer {
         protectionReader: any SystemProtectionReading = SystemProtectionReader(),
         cloudStatusReader: any CloudStatusReading = CloudStatusReader(),
         cloudDownloadRemover: any CloudDownloadRemoving = CloudDownloadRemover(),
+        downloadUsage: any DownloadUsageReading = SpotlightDownloadUsage(),
         homeDirectory: URL = SystemPaths.realHomeDirectory
     ) {
         self.scanner = scanner
@@ -94,6 +97,7 @@ final class DependencyContainer {
         self.protectionReader = protectionReader
         self.cloudStatusReader = cloudStatusReader
         self.cloudDownloadRemover = cloudDownloadRemover
+        self.downloadUsage = downloadUsage
         self.homeDirectory = homeDirectory
     }
 

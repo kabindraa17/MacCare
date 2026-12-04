@@ -30,6 +30,7 @@ enum Sidebar: String, CaseIterable {
     case duplicates
     case similarPhotos
     case largeOldFiles
+    case downloads
     case cloudDownloads
     case developerCleanup
     case fileBrowser
@@ -49,6 +50,7 @@ enum Sidebar: String, CaseIterable {
         case .duplicates: "Duplicate Finder"
         case .similarPhotos: "Similar Photos"
         case .largeOldFiles: "Large & Old Files"
+        case .downloads: "Downloads"
         case .cloudDownloads: "iCloud Downloads"
         case .developerCleanup: "Developer Cleanup"
         case .fileBrowser: "File Browser"

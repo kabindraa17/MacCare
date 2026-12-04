@@ -151,6 +151,30 @@ struct UITestFixture {
         // `UITestCloudFiles` reports where each stands in iCloud.
         try writeFile("\(Self.cloudFolder)/\(Self.cloudFileName)", megabytes: 12, seed: 9)
         try writeFile("\(Self.cloudFolder)/\(Self.notUploadedFileName)", megabytes: 11, seed: 10)
+
+        // Downloads: an installer for an app in the fixture's Applications folder, an archive
+        // that's already unpacked, a file downloaded twice, an unfinished download and an old one.
+        // All are under 1 MB, so other features' defaults don't list them.
+        try writeApp("Applications/Fixture Editor.app", version: "2.1", bundleIdentifier: "com.example.FixtureEditor")
+        try writeFile("Downloads/FixtureEditor-2.1-universal.dmg", bytes: 300_000, seed: 11)
+        try writeFile("Downloads/Field Notes.zip", bytes: 120_000, seed: 12)
+        try writeFile("Downloads/Field Notes/Notes.txt", bytes: 100_000, seed: 13)
+        try writeFile("Downloads/Invoice.pdf", bytes: 200_000, seed: 14)
+        try writeFile("Downloads/Invoice (1).pdf", bytes: 200_000, seed: 14)
+        try writeFile("Downloads/Song.mp3.crdownload", bytes: 150_000, seed: 15, ageInDays: 3)
+        try writeFile("Downloads/Old Brochure.pdf", bytes: 250_000, seed: 16, ageInDays: 400)
+    }
+
+    /// An app bundle with just enough in it to be listed as installed.
+    private func writeApp(_ relativePath: String, version: String, bundleIdentifier: String) throws {
+        let contents = home.appending(path: relativePath).appending(path: "Contents", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
+        let info: NSDictionary = [
+            "CFBundleIdentifier": bundleIdentifier,
+            "CFBundleShortVersionString": version,
+            "CFBundlePackageType": "APPL",
+        ]
+        try info.write(to: contents.appending(path: "Info.plist"))
     }
 
     private func writeScript(_ url: URL) throws {
@@ -324,6 +348,14 @@ actor UITestScanLocationRepository: ScanLocationRepository {
     }
 }
 
+/// Treats each fixture download's modification date as the date it was added, since every fixture
+/// file is added just before the tests run. Nothing was ever opened.
+struct UITestDownloadUsage: DownloadUsageReading {
+    func usage(of url: URL) -> DownloadUsage {
+        DownloadUsage(dateAdded: (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate, lastOpened: nil)
+    }
+}
+
 /// Reports the fixture's iCloud Drive files as in iCloud, or as not uploaded because storage is
 /// full, and removes downloads by remembering them, since the fixture isn't really in iCloud.
 final class UITestCloudFiles: CloudStatusReading, CloudDownloadRemoving, @unchecked Sendable {
@@ -379,6 +411,7 @@ extension DependencyContainer {
             trashFolder: fixture.trash,
             cloudStatusReader: cloudFiles,
             cloudDownloadRemover: cloudFiles,
+            downloadUsage: UITestDownloadUsage(),
             homeDirectory: fixture.home
         )
     }

@@ -36,6 +36,8 @@ final class AppState {
     let security: SecurityCheckViewModel
     /// Downloaded files safely in iCloud, whose downloads can be removed.
     let cloud: CloudDownloadsViewModel
+    /// The Downloads folder, sorted into downloads that can probably go.
+    let downloads: DownloadsViewModel
     /// File actions and selection for the Storage Analyzer.
     let analyzerFiles: FileOperationsModel
     /// File actions and selection for the File Browser.
@@ -58,15 +60,17 @@ final class AppState {
     let similarPhotosFiles: FileOperationsModel
     /// File actions and selection for Security Check.
     let securityFiles: FileOperationsModel
+    /// File actions and selection for Downloads.
+    let downloadsFiles: FileOperationsModel
 
     /// Every feature's file operations, for keeping selections consistent.
     private var allOperations: [FileOperationsModel] {
-        [analyzerFiles, browserFiles, largeFilesFiles, duplicatesFiles, junkFiles, developerFiles, applicationsFiles, diagnosticsFiles, smartCareFiles, similarPhotosFiles, securityFiles]
+        [analyzerFiles, browserFiles, largeFilesFiles, duplicatesFiles, junkFiles, developerFiles, applicationsFiles, diagnosticsFiles, smartCareFiles, similarPhotosFiles, securityFiles, downloadsFiles]
     }
 
     /// Features whose selections refer to the current scan result.
     private var scanResultOperations: [FileOperationsModel] {
-        [analyzerFiles, largeFilesFiles, duplicatesFiles, junkFiles, developerFiles, diagnosticsFiles, smartCareFiles, similarPhotosFiles]
+        [analyzerFiles, largeFilesFiles, duplicatesFiles, junkFiles, developerFiles, diagnosticsFiles, smartCareFiles, similarPhotosFiles, downloadsFiles]
     }
 
     @ObservationIgnored private var didBootstrap = false
@@ -131,6 +135,7 @@ final class AppState {
         smartCareFiles = makeOperations(.smartCare)
         similarPhotosFiles = makeOperations(.similarPhotos)
         securityFiles = makeOperations(.securityCheck)
+        downloadsFiles = makeOperations(.downloads)
 
         duplicates = DuplicatesViewModel(
             selection: duplicatesFiles.selection,
@@ -179,6 +184,11 @@ final class AppState {
             remover: container.cloudDownloadRemover,
             actions: container.fileActions
         )
+        downloads = DownloadsViewModel(
+            inventory: container.applicationInventory,
+            usage: container.downloadUsage,
+            homeDirectory: container.homeDirectory
+        )
         security = SecurityCheckViewModel(
             inventory: container.applicationInventory,
             checker: container.signatureChecker,
@@ -194,6 +204,7 @@ final class AppState {
         smartCareFiles.adviser = { [weak self] in self?.smartCare.advice(for: $0) ?? .none }
         similarPhotosFiles.adviser = { [weak self] in self?.similarPhotos.advice(for: $0) ?? .none }
         securityFiles.adviser = { [weak self] in self?.security.advice(for: $0) ?? .none }
+        downloadsFiles.adviser = { [weak self] in self?.downloads.advice(for: $0) ?? .none }
 
         for operations in allOperations {
             operations.onItemsTrashed = { [weak self] in self?.itemsMovedToTrash($0) }

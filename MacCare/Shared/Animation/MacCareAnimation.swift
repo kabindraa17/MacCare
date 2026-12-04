@@ -6,7 +6,7 @@ import SwiftUI
 /// editing the JSON.
 enum MacCareAnimation: String, CaseIterable, Sendable {
     // One for each feature, named like its `SidebarItem`.
-    case dashboard, smartCare, storageAnalyzer, smartJunk, duplicates, similarPhotos, largeOldFiles
+    case dashboard, smartCare, storageAnalyzer, smartJunk, duplicates, similarPhotos, largeOldFiles, downloads
     case cloudDownloads, developerCleanup, fileBrowser, applications, cleanupHistory, trash
     case diagnostics, securityCheck, settings
     /// Looking through files, while a scan or check runs.
