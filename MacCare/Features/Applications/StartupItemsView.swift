@@ -11,16 +11,16 @@ struct StartupItemsView: View {
         Group {
             switch model.startupState {
             case .idle, .loading:
-                ProgressView("Looking for startup items…")
+                LoadingView("Looking for startup items…", animation: .applications)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .failed(let message):
                 ContentUnavailableView("Couldn't Check Startup Items", systemImage: "exclamationmark.triangle", description: Text(message))
             case .loaded where model.startupItems.isEmpty:
-                ContentUnavailableView {
-                    Label("No Startup Items Found", systemImage: "checkmark.circle")
-                } description: {
-                    Text("MacCare didn't find launch agents or app login items, other than the ones that come with macOS. System Settings lists apps that open at login.")
-                } actions: {
+                AnimatedStatusView(
+                    "No Startup Items Found",
+                    animation: .success,
+                    description: "MacCare didn't find launch agents or app login items, other than the ones that come with macOS. System Settings lists apps that open at login."
+                ) {
                     Button("Open Login Items Settings…") { SMAppService.openSystemSettingsLoginItems() }
                 }
             case .loaded:

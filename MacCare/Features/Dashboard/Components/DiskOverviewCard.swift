@@ -10,7 +10,7 @@ struct DiskOverviewCard: View {
         Card(title: "Startup Disk", systemImage: "internaldrive") {
             switch state {
             case .loading:
-                ProgressView()
+                AnimationView(animation: .dashboard, size: 72)
                     .frame(maxWidth: .infinity, minHeight: 80)
             case .failed(let message):
                 Label(message, systemImage: "exclamationmark.triangle")

@@ -81,6 +81,8 @@ final class ScanSessionModel {
 
     func start(_ location: ScanLocation) {
         guard !isScanning else { return }
+        // Cancelling brings these results back, so stopping a scan never leaves every feature empty.
+        let previousResult: Phase? = if case .completed = phase { phase } else { nil }
         phase = .scanning(location, .zero)
 
         // Keep only the newest progress value so a slow UI never builds up a backlog.
@@ -110,8 +112,13 @@ final class ScanSessionModel {
                     self.errors.present(title: "Scan Finished, but Its Summary Wasn't Saved", message: warning)
                 }
             } catch is CancellationError {
-                self?.phase = .cancelled(location)
-                self?.announce("Scan of \(location.displayName) cancelled.")
+                if let previousResult {
+                    self?.phase = previousResult
+                    self?.announce("Scan of \(location.displayName) cancelled. Showing the previous results.")
+                } else {
+                    self?.phase = .cancelled(location)
+                    self?.announce("Scan of \(location.displayName) cancelled.")
+                }
             } catch {
                 self?.phase = .failed(location, message: error.localizedDescription)
                 self?.announce("Scan of \(location.displayName) failed.")

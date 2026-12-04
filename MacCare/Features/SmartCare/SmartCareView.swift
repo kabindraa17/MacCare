@@ -7,7 +7,7 @@ struct SmartCareView: View {
     var body: some View {
         ScanResultGate(
             idleTitle: "Scan for Smart Care",
-            idleSystemImage: SidebarItem.smartCare.systemImage,
+            feature: .smartCare,
             idleDescription: "Smart Care looks for junk, developer files and large files in one scan, and checks the items that are safe to remove. You review everything before it moves to the Trash. Scan your Home folder to include the Library folder, where most junk is kept."
         ) { _, result in
             SmartCareResultsView(result: result, model: appState.smartCare, operations: appState.smartCareFiles)
@@ -39,7 +39,7 @@ private struct SmartCareResultsView: View {
             } else if let failure = model.failureMessage {
                 ContentUnavailableView("Couldn't Check This Scan", systemImage: "exclamationmark.triangle", description: Text(failure))
             } else {
-                ProgressView("Checking the scan…")
+                LoadingView("Checking the scan…", animation: .smartCare)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
@@ -55,15 +55,13 @@ private struct SmartCareResultsView: View {
     }
 
     private func emptyState(_ report: SmartCareReport) -> some View {
-        ContentUnavailableView {
-            Label("Nothing to Clean", systemImage: "checkmark.seal")
-        } description: {
-            if report.unscannedLocations.isEmpty {
-                Text("Smart Care found no junk, developer files or large files in “\(result.root.name)”.")
-            } else {
-                Text("Nothing was found in “\(result.root.name)”. Most junk is kept in your Library folder, which this scan didn't include. Scan your Home folder to check it.")
-            }
-        }
+        AnimatedStatusView(
+            "Nothing to Clean",
+            animation: .success,
+            description: report.unscannedLocations.isEmpty
+                ? "Smart Care found no junk, developer files or large files in “\(result.root.name)”."
+                : "Nothing was found in “\(result.root.name)”. Most junk is kept in your Library folder, which this scan didn't include. Scan your Home folder to check it."
+        )
     }
 
     private func content(_ report: SmartCareReport) -> some View {

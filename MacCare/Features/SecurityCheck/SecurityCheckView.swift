@@ -44,6 +44,7 @@ struct SecurityCheckView: View {
     private func checkingView(_ model: SecurityCheckViewModel) -> some View {
         VStack(spacing: 12) {
             if case .checking(let done, let total) = model.phase, total > 0 {
+                AnimationView(animation: .securityCheck, size: 84)
                 ProgressView(value: Double(done), total: Double(total)) {
                     Text("Checking signatures…")
                 } currentValueLabel: {
@@ -52,7 +53,7 @@ struct SecurityCheckView: View {
                 }
                 .frame(maxWidth: 320)
             } else {
-                ProgressView("Finding startup items and apps…")
+                LoadingView("Finding startup items and apps…", animation: .securityCheck)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -52,8 +52,13 @@ final class SettingsModel {
         }
     }
 
+    /// Resets every setting. The welcome guide stays seen: resetting isn't starting over.
     func resetToDefaults() {
-        update { $0 = UserPreferences() }
+        update { preferences in
+            let hasSeenWelcome = preferences.hasSeenWelcome
+            preferences = UserPreferences()
+            preferences.hasSeenWelcome = hasSeenWelcome
+        }
     }
 
     /// Waits for pending saves. Used by tests.

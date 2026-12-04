@@ -13,11 +13,13 @@ final class TrashViewModel {
         case idle
         case loading
         case loaded
-        case noAccess
         case failed(String)
     }
 
     private(set) var state: State = .idle
+    /// macOS didn't let MacCare list the Trash, so only the items MacCare moved there are shown.
+    /// It protects the Trash: listing it needs Full Disk Access.
+    private(set) var showsOnlyMacCareItems = false
     private(set) var items: [TrashItem] = []
     /// Sizes measured after listing, by path.
     private(set) var sizes: [String: Int64] = [:]
@@ -52,20 +54,32 @@ final class TrashViewModel {
     func load() async {
         if state != .loaded { state = .loading }
         if !history.isLoaded { await history.load() }
+        let found: [TrashItem]
         switch await service.contents() {
-        case .items(let found):
-            items = found
-            sizes = sizes.filter { path, _ in found.contains { $0.path == path } }
-            tableSelection = tableSelection.filter { id in found.contains { $0.id == id } }
-            state = .loaded
-            measure()
+        case .items(let listed):
+            found = listed
+            showsOnlyMacCareItems = false
         case .noAccess:
-            items = []
-            state = .noAccess
+            // macOS still lets MacCare read items whose path it knows, which Cleanup History records.
+            let paths = history.records.filter { $0.status == .trashed && $0.restoredDate == nil }.compactMap(\.trashPath)
+            found = await service.items(atPaths: paths)
+            showsOnlyMacCareItems = true
         case .failed(let message):
             items = []
             state = .failed(message)
+            return
         }
+        items = found
+        sizes = sizes.filter { path, _ in found.contains { $0.path == path } }
+        tableSelection = tableSelection.filter { id in found.contains { $0.id == id } }
+        state = .loaded
+        measure()
+    }
+
+    /// Checks the Trash again if the Trash screen has been opened, after something was moved there.
+    func reloadIfLoaded() async {
+        guard state != .idle else { return }
+        await load()
     }
 
     private func measure() {

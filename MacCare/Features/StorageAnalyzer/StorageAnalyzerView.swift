@@ -79,11 +79,11 @@ struct StorageAnalyzerView: View {
             if !appState.locations.isLoaded {
                 ProgressView()
             } else if let selected {
-                ContentUnavailableView {
-                    Label("Ready to Scan", systemImage: "internaldrive")
-                } description: {
-                    Text("Scan “\(selected.displayName)” to see which folders and files use the most space. Scanning reads file sizes and dates only. It never changes or deletes anything.")
-                } actions: {
+                AnimatedStatusView(
+                    "Ready to Scan",
+                    animation: .storageAnalyzer,
+                    description: "Scan “\(selected.displayName)” to see which folders and files use the most space. Scanning reads file sizes and dates only. It never changes or deletes anything."
+                ) {
                     Button("Scan “\(selected.displayName)”") { appState.startScan(of: selected) }
                         .buttonStyle(.borderedProminent)
                 }
@@ -107,11 +107,11 @@ private struct NoLocationsView: View {
     let onChoose: () -> Void
 
     var body: some View {
-        ContentUnavailableView {
-            Label("Choose a Folder to Scan", systemImage: "folder.badge.questionmark")
-        } description: {
-            Text("MacCare runs in the macOS App Sandbox and can only read folders you choose. Choosing your Home folder lets MacCare analyze most of your personal files. MacCare remembers access securely, and you can remove it any time in Settings.")
-        } actions: {
+        AnimatedStatusView(
+            "Choose a Folder to Scan",
+            animation: .fileBrowser,
+            description: "MacCare runs in the macOS App Sandbox and can only read folders you choose. Choosing your Home folder lets MacCare analyze most of your personal files. MacCare remembers access securely, and you can remove it any time in Settings."
+        ) {
             Button("Choose Folder…", action: onChoose)
                 .buttonStyle(.borderedProminent)
         }

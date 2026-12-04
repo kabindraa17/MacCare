@@ -43,16 +43,15 @@ struct CleanupHistoryView: View {
     @ViewBuilder
     private func content(_ model: CleanupHistoryViewModel) -> some View {
         if !model.isLoaded {
-            ProgressView()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            LoadingView("Loading the history…", animation: .cleanupHistory)
         } else if let error = model.loadError, model.records.isEmpty {
             ContentUnavailableView("Couldn't Load the History", systemImage: "exclamationmark.triangle", description: Text(error))
         } else if model.records.isEmpty {
-            ContentUnavailableView {
-                Label("No Cleanups Yet", systemImage: "clock.arrow.circlepath")
-            } description: {
-                Text("Whenever MacCare moves items to the Trash, each one is recorded here, along with anything it skipped and why. You can put items back from here until the Trash is emptied.")
-            }
+            AnimatedStatusView(
+                "No Cleanups Yet",
+                animation: .cleanupHistory,
+                description: "Whenever MacCare moves items to the Trash, each one is recorded here, along with anything it skipped and why. You can put items back from here until the Trash is emptied."
+            )
         } else {
             VStack(spacing: 0) {
                 HistoryHeader(model: model)

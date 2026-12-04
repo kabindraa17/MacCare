@@ -75,6 +75,9 @@ class MacCareUITestCase: XCTestCase {
     /// Folder flow override this to start with no folders.
     var preseedsLocation: Bool { true }
 
+    /// Whether the welcome guide opens at launch, as it does the first time. Off for most tests.
+    var showsWelcome: Bool { false }
+
     /// How long to wait for scans and searches. The fixture is small, so this is generous.
     let workTimeout: TimeInterval = 30
 
@@ -84,6 +87,9 @@ class MacCareUITestCase: XCTestCase {
         app.launchEnvironment["MACCARE_UI_TESTING"] = "1"
         if preseedsLocation {
             app.launchEnvironment["MACCARE_UI_TESTING_PRESEED_LOCATION"] = "1"
+        }
+        if showsWelcome {
+            app.launchEnvironment["MACCARE_UI_TESTING_WELCOME"] = "1"
         }
         // Start with a single fresh window rather than restoring the last run's windows.
         app.launchArguments += ["-ApplePersistenceIgnoreState", "YES"]

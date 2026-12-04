@@ -4,7 +4,8 @@ import SwiftUI
 /// states, and the feature's content once a scan has completed.
 struct ScanResultGate<Content: View>: View {
     let idleTitle: String
-    let idleSystemImage: String
+    /// The feature showing the results, for its animation.
+    let feature: SidebarItem
     let idleDescription: String
     @ViewBuilder let content: (ScanLocation, ScanResult) -> Content
 
@@ -43,23 +44,12 @@ struct ScanResultGate<Content: View>: View {
             if !appState.locations.isLoaded {
                 ProgressView()
             } else if let selected {
-                ContentUnavailableView {
-                    Label(idleTitle, systemImage: idleSystemImage)
-                } description: {
-                    Text(idleDescription)
-                } actions: {
+                AnimatedStatusView(idleTitle, animation: feature.animation, description: idleDescription) {
                     Button("Scan “\(selected.displayName)”") { appState.startScan(of: selected, showAnalyzer: false) }
                         .buttonStyle(.borderedProminent)
                 }
             } else {
-                ContentUnavailableView {
-                    Label("Choose a Folder to Scan", systemImage: "folder.badge.questionmark")
-                } description: {
-                    Text("MacCare can only read folders you choose. Choosing your Home folder lets it look across most of your personal files, including the Library folder where apps keep caches.")
-                } actions: {
-                    Button("Choose Folder…") { addFolders() }
-                        .buttonStyle(.borderedProminent)
-                }
+                ChooseFolderView { addFolders() }
             }
         }
     }
@@ -70,6 +60,22 @@ struct ScanResultGate<Content: View>: View {
             if let first = added.first {
                 appState.analyzer.selectedLocationID = first.id
             }
+        }
+    }
+}
+
+/// Asks for a folder, for features that need one and don't have it yet.
+struct ChooseFolderView: View {
+    let choose: () -> Void
+
+    var body: some View {
+        AnimatedStatusView(
+            "Choose a Folder to Scan",
+            animation: .fileBrowser,
+            description: "MacCare can only read folders you choose. Choosing your Home folder lets it look across most of your personal files, including the Library folder where apps keep caches."
+        ) {
+            Button("Choose Folder…", action: choose)
+                .buttonStyle(.borderedProminent)
         }
     }
 }

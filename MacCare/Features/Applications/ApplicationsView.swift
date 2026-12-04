@@ -141,10 +141,10 @@ private struct InstalledAppsView: View {
     var body: some View {
         switch model.appsState {
         case .idle:
-            ProgressView("Looking for apps…")
+            LoadingView("Looking for apps…", animation: .applications)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .loading where model.apps.isEmpty:
-            ProgressView("Looking for apps…")
+            LoadingView("Looking for apps…", animation: .applications)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .failed(let message) where model.apps.isEmpty:
             ContentUnavailableView {
@@ -301,7 +301,7 @@ private struct AppDetailView: View {
         } else {
             switch model.supportState {
             case .idle, .loading:
-                ProgressView("Looking for “\(app.name)” files…")
+                LoadingView("Looking for “\(app.name)” files…")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .failed(let message):
                 ContentUnavailableView("Couldn't Check App Files", systemImage: "exclamationmark.triangle", description: Text(message))
@@ -514,7 +514,7 @@ private struct LeftoversView: View {
             } else {
                 switch model.leftoversState {
                 case .idle, .loading:
-                    ProgressView("Looking for files apps left behind…")
+                    LoadingView("Looking for files apps left behind…")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 case .failed(let message):
                     ContentUnavailableView("Couldn't Check for Leftovers", systemImage: "exclamationmark.triangle", description: Text(message))

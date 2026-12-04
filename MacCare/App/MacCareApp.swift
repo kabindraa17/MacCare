@@ -32,6 +32,12 @@ struct MacCareApp: App {
         .commands {
             SidebarCommands()
             CommandGroup(replacing: .newItem) {}
+            CommandGroup(after: .help) {
+                Button("Welcome to MacCare") {
+                    appState.showsWelcome = true
+                    appState.openMainWindowAction?()
+                }
+            }
             CommandGroup(replacing: .appSettings) {
                 Button("Settings…") { appState.selection = .settings }
                     .keyboardShortcut(",", modifiers: .command)

@@ -67,6 +67,8 @@ struct UserPreferences: Codable, Equatable, Sendable {
     var automaticScanLocationID: UUID?
     /// Report what Smart Care found after each automatic scan.
     var notifyAfterAutomaticScan = true
+    /// The welcome guide was finished or skipped, so it doesn't open at launch again.
+    var hasSeenWelcome = false
 
     /// Settings that send notifications are on.
     var needsNotifications: Bool {
@@ -93,6 +95,7 @@ struct UserPreferences: Codable, Equatable, Sendable {
         automaticScanFrequency = (try? container.decodeIfPresent(AutomaticScanFrequency.self, forKey: .automaticScanFrequency)) ?? defaults.automaticScanFrequency
         automaticScanLocationID = (try? container.decodeIfPresent(UUID.self, forKey: .automaticScanLocationID)) ?? defaults.automaticScanLocationID
         notifyAfterAutomaticScan = (try? container.decodeIfPresent(Bool.self, forKey: .notifyAfterAutomaticScan)) ?? defaults.notifyAfterAutomaticScan
+        hasSeenWelcome = (try? container.decodeIfPresent(Bool.self, forKey: .hasSeenWelcome)) ?? defaults.hasSeenWelcome
     }
 
     /// Options for the next scan.

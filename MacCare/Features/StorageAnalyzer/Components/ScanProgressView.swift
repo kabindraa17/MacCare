@@ -7,9 +7,8 @@ struct ScanProgressView: View {
 
     var body: some View {
         VStack(spacing: 18) {
-            // The total isn't known in advance, so the indicator is indeterminate and the counts show activity.
-            ProgressView()
-                .controlSize(.large)
+            // The total isn't known in advance, so the animation shows activity and the counts show progress.
+            AnimationView(animation: .scanning, size: 110)
 
             Text("Scanning “\(location.displayName)”…")
                 .font(.title3.weight(.semibold))

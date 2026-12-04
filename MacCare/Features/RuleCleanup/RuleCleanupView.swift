@@ -13,7 +13,7 @@ struct RuleCleanupView: View {
 
         ScanResultGate(
             idleTitle: module == .junk ? "Scan to Find Junk" : "Scan to Find Developer Files",
-            idleSystemImage: module.sidebarItem.systemImage,
+            feature: module.sidebarItem,
             idleDescription: idleDescription
         ) { _, result in
             RuleCleanupResultsView(
@@ -66,7 +66,7 @@ private struct RuleCleanupResultsView: View {
             } else if let failure = model.failureMessage {
                 ContentUnavailableView("Couldn't Check This Scan", systemImage: "exclamationmark.triangle", description: Text(failure))
             } else {
-                ProgressView("Checking the scan…")
+                LoadingView("Checking the scan…", animation: model.module.sidebarItem.animation)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
@@ -82,15 +82,13 @@ private struct RuleCleanupResultsView: View {
     }
 
     private func emptyState(_ report: RuleCleanupReport) -> some View {
-        ContentUnavailableView {
-            Label("Nothing Found", systemImage: "checkmark.circle")
-        } description: {
-            if report.unscannedLocations.isEmpty {
-                Text("No \(model.module == .junk ? "junk" : "developer files") was found in “\(result.root.name)”.")
-            } else {
-                Text("Nothing was found in “\(result.root.name)”. Most of the places MacCare looks are in your Library folder, which this scan didn't include. Scan your Home folder to check them.")
-            }
-        }
+        AnimatedStatusView(
+            "Nothing Found",
+            animation: .success,
+            description: report.unscannedLocations.isEmpty
+                ? "No \(model.module == .junk ? "junk" : "developer files") was found in “\(result.root.name)”."
+                : "Nothing was found in “\(result.root.name)”. Most of the places MacCare looks are in your Library folder, which this scan didn't include. Scan your Home folder to check them."
+        )
     }
 
     private func list(_ report: RuleCleanupReport) -> some View {

@@ -8,7 +8,7 @@ struct CloudDownloadsView: View {
     var body: some View {
         ScanResultGate(
             idleTitle: "Scan to Find iCloud Downloads",
-            idleSystemImage: "icloud.and.arrow.down",
+            feature: .cloudDownloads,
             idleDescription: "MacCare finds downloaded files that are safely stored in iCloud, so you can remove their downloads to free space. They stay in iCloud and download again when you open them. Scanning reads file sizes and dates only."
         ) { _, result in
             CloudDownloadsResultsView(result: result, model: appState.cloud)
@@ -86,8 +86,9 @@ private struct CloudDownloadsResultsView: View {
     }
 
     private var checkingView: some View {
-        Group {
+        VStack(spacing: 12) {
             if let progress = model.progress, progress.total > 0 {
+                AnimationView(animation: .cloudDownloads, size: 84)
                 ProgressView(value: Double(progress.done), total: Double(progress.total)) {
                     Text("Checking which files are in iCloud…")
                 } currentValueLabel: {
@@ -95,7 +96,7 @@ private struct CloudDownloadsResultsView: View {
                 }
                 .frame(maxWidth: 320)
             } else {
-                ProgressView("Checking which files are in iCloud…")
+                LoadingView("Checking which files are in iCloud…", animation: .cloudDownloads)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -142,11 +143,11 @@ private struct CloudDownloadsResultsView: View {
     private func emptyState(_ report: CloudFilesReport) -> some View {
         switch model.filter {
         case .inCloud:
-            ContentUnavailableView {
-                Label("No Downloads to Remove", systemImage: "icloud")
-            } description: {
-                Text("None of the \(report.checkedCount.formatted()) files of \(report.minimumSize.formattedBytes) or more in “\(result.root.name)” are downloaded copies of files safely in iCloud. Files already only in iCloud take no space here.")
-            }
+            AnimatedStatusView(
+                "No Downloads to Remove",
+                animation: .cloudDownloads,
+                description: "None of the \(report.checkedCount.formatted()) files of \(report.minimumSize.formattedBytes) or more in “\(result.root.name)” are downloaded copies of files safely in iCloud. Files already only in iCloud take no space here."
+            )
         case .notInCloud, .all:
             ContentUnavailableView("Nothing to Show", systemImage: "icloud", description: Text("No downloaded iCloud files match."))
         }
@@ -247,6 +248,8 @@ private struct CloudRemovalSheet: View {
             case .reviewing(let files):
                 review(files)
             case .running(let done, let total):
+                AnimationView(animation: .cloudDownloads, size: 64)
+                    .frame(maxWidth: .infinity)
                 Text("Removing Downloads…").font(.headline)
                 ProgressView(value: Double(done), total: Double(max(total, 1)))
                 HStack {
