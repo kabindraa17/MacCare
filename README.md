@@ -27,7 +27,7 @@ Under active development, in phases.
 | 13. iCloud Downloads | Remove downloads of files safely in iCloud, and find files that aren't uploaded | Done |
 | 14. Welcome and Animation | First-launch welcome guide, and animations for every feature, scanning and cleaning | Done |
 | 15. Downloads | Installers for installed apps, unpacked archives, copies, unfinished and old downloads | Done |
-| 16. Faster Scanning | Scan several folders at once, fewer at a time on hard disks and network volumes | In progress |
+| 16. Faster Scanning | Scan several folders at once, fewer at a time on hard disks and network volumes | Done |
 
 ## Requirements
 
