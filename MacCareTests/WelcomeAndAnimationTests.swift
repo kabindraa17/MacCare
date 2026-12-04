@@ -1,4 +1,6 @@
+import AppKit
 import Foundation
+import SwiftUI
 import Lottie
 import Testing
 @testable import MacCare
@@ -23,6 +25,17 @@ struct AnimationTests {
 
     @Test func onlyTheSuccessCheckPlaysOnce() {
         #expect(MacCareAnimation.allCases.filter(\.playsOnce) == [.success])
+    }
+
+    /// macOS works out a window's minimum size by offering its content almost no width. A status
+    /// view must not answer with a huge height, or the window's content is pushed off screen.
+    @Test func statusViewStaysShortWhenNarrow() {
+        let description = String(repeating: "MacCare finds files that are safe to remove. ", count: 6)
+        let host = NSHostingController(rootView: AnimatedStatusView("Scan to Find Files", animation: .storageAnalyzer, description: description) {
+            Button("Scan") {}
+        })
+        let narrowest = host.sizeThatFits(in: .zero)
+        #expect(narrowest.height < 500, "Minimum height is \(narrowest.height)")
     }
 }
 
