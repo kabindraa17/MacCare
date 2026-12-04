@@ -5,12 +5,7 @@ extension ScanResult {
     /// stays accurate after items are moved to the Trash without needing a rescan.
     /// Paths outside the scan root are ignored. The result keeps its identity.
     func removing(paths: some Sequence<String>) -> ScanResult {
-        let rootPath = rootURL.path
-        let trie = RemovalTrie()
-        for path in paths where PathNormalizer.isDescendant(path, of: rootPath) {
-            let relative = rootPath == "/" ? path.dropFirst() : path.dropFirst(rootPath.count + 1)
-            trie.insert(relative.split(separator: "/").map(String.init))
-        }
+        let trie = PathTrie(paths: paths, under: rootURL.path)
         guard !trie.children.isEmpty else { return self }
 
         var updatedStatistics = statistics
@@ -21,7 +16,7 @@ extension ScanResult {
         )
     }
 
-    private static func rebuild(_ node: FileNode, removing trie: RemovalTrie, statistics: inout ScanStatistics, threshold: Int64) -> FileNode {
+    private static func rebuild(_ node: FileNode, removing trie: PathTrie, statistics: inout ScanStatistics, threshold: Int64) -> FileNode {
         var children: [FileNode] = []
         children.reserveCapacity(node.children.count)
         for child in node.children {
@@ -62,27 +57,5 @@ extension ScanResult {
             statistics.largeFileCount -= 1
             statistics.largeFileBytes -= node.allocatedSize
         }
-    }
-}
-
-private final class RemovalTrie {
-    var children: [String: RemovalTrie] = [:]
-    var isTerminal = false
-
-    func insert(_ components: [String]) {
-        guard !components.isEmpty else { return }
-        var node = self
-        for component in components {
-            if node.isTerminal { return } // An ancestor is already removed.
-            if let next = node.children[component] {
-                node = next
-            } else {
-                let next = RemovalTrie()
-                node.children[component] = next
-                node = next
-            }
-        }
-        node.isTerminal = true
-        node.children = [:]
     }
 }
