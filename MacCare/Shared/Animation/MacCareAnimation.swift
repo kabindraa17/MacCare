@@ -104,8 +104,11 @@ struct AnimatedStatusView<Actions: View>: View {
                     Text(description)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
+                        // No `fixedSize` here: offered almost no width, as when macOS works out
+                        // the window's minimum size, it wraps the text a few letters per line and
+                        // asks for thousands of points of height, pushing the window's content
+                        // off screen.
                         .frame(maxWidth: 440)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             HStack { actions() }
