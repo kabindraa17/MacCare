@@ -27,6 +27,7 @@ Under active development, in phases.
 | 13. iCloud Downloads | Remove downloads of files safely in iCloud, and find files that aren't uploaded | Done |
 | 14. Welcome and Animation | First-launch welcome guide, and animations for every feature, scanning and cleaning | Done |
 | 15. Downloads | Installers for installed apps, unpacked archives, copies, unfinished and old downloads | Done |
+| 16. Faster Scanning | Scan several folders at once, fewer at a time on hard disks and network volumes | In progress |
 
 ## Requirements
 
@@ -96,6 +97,13 @@ MacCare/
   makes macOS download it first, which can take minutes or hang. They take no space on this Mac, so
   they're shown with an iCloud badge and no size. File categories come from name extensions rather
   than a content-type lookup per file.
+- Scans list several folders at once: up to 8 workers on an SSD (two fewer than the Mac's
+  processors), and 2 on a hard disk or network volume, as macOS reports the volume. A worker that
+  finishes picks up the next folder any other worker reaches, and a worker waiting for others gives
+  its turn away, so a single large folder doesn't hold the rest up. Results don't depend on the
+  number of workers: children are sorted by size then name, the hard link counted is the one whose
+  path sorts first, and a capped list of unreadable items keeps the first by path. On a warm disk
+  this is about 3.5× faster for 40,000 files.
 - Large & Old Files and the Storage Analyzer's treemap work from the latest scan result, so
   changing a filter never rescans the disk. Filtering runs in the background against an index built
   once per result. Packages such as apps and photo libraries are listed as single items, never

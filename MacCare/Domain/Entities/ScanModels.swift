@@ -87,6 +87,13 @@ struct ScanIssue: Identifiable, Sendable, Hashable {
     init(path: String, error: any Error) {
         self.init(path: path, kind: Kind.classify(error), message: error.localizedDescription)
     }
+
+    /// Order of recorded issues: by path, so a capped list keeps the same issues every scan.
+    static func byPath(_ lhs: ScanIssue, _ rhs: ScanIssue) -> Bool {
+        if lhs.path != rhs.path { return lhs.path < rhs.path }
+        if lhs.kind != rhs.kind { return lhs.kind.rawValue < rhs.kind.rawValue }
+        return lhs.message < rhs.message
+    }
 }
 
 /// Aggregate counters collected during a scan.
@@ -108,6 +115,21 @@ struct ScanStatistics: Sendable, Codable, Equatable {
     var cloudOnlyFolderCount = 0
 
     init() {}
+
+    /// Adds another part of the same scan's counters, such as one scanned by another worker.
+    mutating func add(_ other: ScanStatistics) {
+        fileCount += other.fileCount
+        directoryCount += other.directoryCount
+        symlinkCount += other.symlinkCount
+        hiddenItemCount += other.hiddenItemCount
+        hardLinkDuplicateCount += other.hardLinkDuplicateCount
+        excludedItemCount += other.excludedItemCount
+        skippedVolumeCount += other.skippedVolumeCount
+        largeFileCount += other.largeFileCount
+        largeFileBytes += other.largeFileBytes
+        categoryAllocatedBytes.merge(other.categoryAllocatedBytes, uniquingKeysWith: +)
+        cloudOnlyFolderCount += other.cloudOnlyFolderCount
+    }
 
     /// Decoded leniently, so summaries saved before a counter was added still load.
     init(from decoder: any Decoder) throws {
@@ -136,7 +158,7 @@ struct ScanResult: Identifiable, Sendable {
     let root: FileNode
     let startedAt: Date
     let duration: Duration
-    /// The first `ScanOptions.maxRecordedIssues` issues.
+    /// The first `ScanOptions.maxRecordedIssues` issues by path.
     let issues: [ScanIssue]
     let totalIssueCount: Int
     let statistics: ScanStatistics
