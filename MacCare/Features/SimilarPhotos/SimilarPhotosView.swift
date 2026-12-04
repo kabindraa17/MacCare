@@ -10,7 +10,7 @@ struct SimilarPhotosView: View {
 
         ScanResultGate(
             idleTitle: "Scan to Find Similar Photos",
-            idleSystemImage: SidebarItem.similarPhotos.systemImage,
+            feature: .similarPhotos,
             idleDescription: "MacCare looks at the images in the results of a scan and groups the ones that look alike, such as burst shots, edited versions and resized copies. Scanning never changes anything."
         ) { _, result in
             SimilarPhotosContent(result: result, model: model, operations: appState.similarPhotosFiles)
@@ -47,11 +47,11 @@ private struct SimilarPhotosContent: View {
                 SearchProgressView(progress: progress) { model.cancel() }
             case .finished(let report):
                 if report.groups.isEmpty {
-                    ContentUnavailableView {
-                        Label("No Similar Photos", systemImage: "checkmark.circle")
-                    } description: {
-                        Text("None of the \(report.consideredCount.formatted()) images in “\(result.root.name)” look alike.")
-                    } actions: {
+                    AnimatedStatusView(
+                        "No Similar Photos",
+                        animation: .success,
+                        description: "None of the \(report.consideredCount.formatted()) images in “\(result.root.name)” look alike."
+                    ) {
                         Button("Search Again") { model.start(for: result) }
                     }
                 } else {
@@ -128,6 +128,7 @@ private struct SearchProgressView: View {
 
     var body: some View {
         VStack(spacing: 16) {
+            AnimationView(animation: .similarPhotos, size: 100)
             Text("Comparing Photos…")
                 .font(.title3.weight(.semibold))
             Group {

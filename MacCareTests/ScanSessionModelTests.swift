@@ -18,6 +18,19 @@ private struct BlockingScanner: FileSystemScanning {
     }
 }
 
+/// Scans normally the first time, then blocks until cancelled.
+private actor ScanOnceThenBlockScanner: FileSystemScanning {
+    private var hasScanned = false
+
+    func scan(root: URL, options: ScanOptions, progress: @escaping @Sendable (ScanProgress) -> Void) async throws -> ScanResult {
+        if !hasScanned {
+            hasScanned = true
+            return try await FileSystemScanner().scan(root: root, options: options, progress: progress)
+        }
+        return try await BlockingScanner().scan(root: root, options: options, progress: progress)
+    }
+}
+
 @Suite("ScanSessionModel")
 @MainActor
 struct ScanSessionModelTests {
@@ -73,6 +86,40 @@ struct ScanSessionModelTests {
         }
         #expect(model.lastSummary == nil)
         #expect(await summaries.saved.isEmpty)
+    }
+
+    @Test("Cancelling a rescan brings back the previous results")
+    func cancellingRescanKeepsPreviousResult() async throws {
+        let tmp = try TemporaryDirectory()
+        try tmp.makeFile("a.bin", size: 2_000)
+        let summaries = InMemorySummaryRepository()
+        let useCase = ScanLocationUseCase(
+            scanner: ScanOnceThenBlockScanner(),
+            access: FixedLocationAccess(root: tmp.url),
+            summaries: summaries
+        )
+        let model = ScanSessionModel(useCase: useCase, summaries: summaries, errors: ErrorCenter())
+        let location = makeLocation(tmp.url)
+
+        model.start(location)
+        await model.waitForCurrentScan()
+        guard case .completed(_, let first) = model.phase else {
+            Issue.record("Expected the first scan to complete, got \(model.phase)")
+            return
+        }
+
+        model.start(location)
+        #expect(model.isScanning)
+        model.cancel()
+        await model.waitForCurrentScan()
+
+        guard case .completed(let restoredLocation, let restored) = model.phase else {
+            Issue.record("Expected the previous result after cancelling, got \(model.phase)")
+            return
+        }
+        #expect(restoredLocation.id == location.id)
+        #expect(restored.id == first.id)
+        #expect(await summaries.saved.count == 1)
     }
 
     @Test("A failing scan reports the error")

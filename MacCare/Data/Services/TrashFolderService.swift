@@ -5,6 +5,10 @@ import Foundation
 protocol TrashManaging: Sendable {
     /// The items directly inside the Trash folder.
     func contents() async -> TrashContents
+    /// The items at these paths, for when macOS won't list the Trash but still lets MacCare read
+    /// items it knows the path of. Paths not directly inside the Trash folder, or no longer there,
+    /// are left out.
+    func items(atPaths paths: [String]) async -> [TrashItem]
     /// The allocated size of a folder or package in the Trash.
     func size(of item: TrashItem) async -> Int64?
     /// Deletes items for good. Each is deleted only if it's directly inside the Trash folder and
@@ -39,19 +43,32 @@ actor TrashFolderService: TrashManaging {
             default: return .failed(error.localizedDescription)
             }
         }
-        var items: [TrashItem] = []
-        for entry in entries where entry.lastPathComponent != ".DS_Store" {
-            guard let values = try? entry.resourceValues(forKeys: Set(Self.keys)) else { continue }
-            let kind = Self.kind(values)
-            items.append(TrashItem(
-                url: entry,
-                kind: kind,
-                fileIdentifier: values.fileIdentifier,
-                trashedDate: values.addedToDirectoryDate,
-                allocatedSize: kind.isContainer ? nil : Int64(values.totalFileAllocatedSize ?? values.fileAllocatedSize ?? 0)
-            ))
-        }
-        return .items(items.sorted { ($0.trashedDate ?? .distantPast) > ($1.trashedDate ?? .distantPast) })
+        return .items(Self.sorted(entries.filter { $0.lastPathComponent != ".DS_Store" }.compactMap(item(at:))))
+    }
+
+    func items(atPaths paths: [String]) -> [TrashItem] {
+        let urls = Set(paths).map { URL(filePath: $0).standardizedFileURL }
+        return Self.sorted(urls.filter(isDirectlyInTrash).compactMap(item(at:)))
+    }
+
+    private func item(at url: URL) -> TrashItem? {
+        guard let values = try? url.resourceValues(forKeys: Set(Self.keys)) else { return nil }
+        let kind = Self.kind(values)
+        return TrashItem(
+            url: url,
+            kind: kind,
+            fileIdentifier: values.fileIdentifier,
+            trashedDate: values.addedToDirectoryDate,
+            allocatedSize: kind.isContainer ? nil : Int64(values.totalFileAllocatedSize ?? values.fileAllocatedSize ?? 0)
+        )
+    }
+
+    private func isDirectlyInTrash(_ url: URL) -> Bool {
+        url.deletingLastPathComponent().path == trashFolder.path && url.lastPathComponent != ".."
+    }
+
+    private static func sorted(_ items: [TrashItem]) -> [TrashItem] {
+        items.sorted { ($0.trashedDate ?? .distantPast) > ($1.trashedDate ?? .distantPast) }
     }
 
     func size(of item: TrashItem) async -> Int64? {
@@ -66,7 +83,7 @@ actor TrashFolderService: TrashManaging {
     private func delete(_ item: TrashItem) -> PermanentDeletionResult.Outcome {
         // Only items directly inside this Trash folder, never the folder itself or anything else.
         let url = item.url.standardizedFileURL
-        guard url.deletingLastPathComponent().path == trashFolder.path, url.lastPathComponent != ".." else {
+        guard isDirectlyInTrash(url) else {
             return .failed("It isn't in the Trash, so MacCare didn't delete it.")
         }
         let values: URLResourceValues

@@ -119,6 +119,7 @@ private struct CleanupProgressView: View {
 
     var body: some View {
         VStack(spacing: 16) {
+            AnimationView(animation: .cleaning, size: 110)
             Text("Moving Items to the Trash…")
                 .font(.title3.weight(.semibold))
             ProgressView(value: progress.fraction) {
@@ -180,6 +181,11 @@ private struct CleanupResultView: View {
                 }
             } else {
                 Spacer()
+                if !report.trashed.isEmpty {
+                    AnimationView(animation: .success, size: 120)
+                        .frame(maxWidth: .infinity)
+                    Spacer()
+                }
             }
 
             HStack {

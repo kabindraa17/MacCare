@@ -41,3 +41,6 @@ Package.resolved.bak
 *.p12
 *.mobileprovision
 *.provisionprofile
+
+# Local agent plugin checkout
+/ponytail/

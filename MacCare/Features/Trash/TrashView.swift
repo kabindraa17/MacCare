@@ -77,38 +77,63 @@ struct TrashView: View {
     private func content(_ model: TrashViewModel) -> some View {
         switch model.state {
         case .idle, .loading:
-            ProgressView("Looking in the Trash…")
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        case .noAccess:
-            ContentUnavailableView {
-                Label("MacCare Can't See Inside the Trash", systemImage: "lock.shield")
-            } description: {
-                Text("macOS protects the Trash. To list it, MacCare needs Full Disk Access, and access to your Home folder. Cleanup History still lists the items MacCare moved.")
-            } actions: {
-                Button("Open Full Disk Access Settings…") { SystemSettingsLink.openFullDiskAccess() }
-                Button("Allow Home Folder…") {
-                    Task {
-                        await appState.locations.addFolders(startingAt: SystemPaths.realHomeDirectory)
-                        await model.load()
-                    }
-                }
-                Button("Check Again") { Task { await model.load() } }
-            }
+            LoadingView("Looking in the Trash…", animation: .trash)
         case .failed(let message):
             ContentUnavailableView("Couldn't Check the Trash", systemImage: "exclamationmark.triangle", description: Text(message))
-        case .loaded where model.items.isEmpty:
-            ContentUnavailableView {
-                Label("The Trash Is Empty", systemImage: "trash")
-            } description: {
-                Text("Items you or MacCare move to the Trash appear here until they're deleted.")
+        case .loaded where model.items.isEmpty && model.showsOnlyMacCareItems:
+            AnimatedStatusView(
+                "Nothing From MacCare in the Trash",
+                animation: .trash,
+                description: "Items MacCare moves to the Trash appear here. macOS protects the Trash, so to see everything else in it, turn on Full Disk Access for MacCare. MacCare also needs access to your Home folder."
+            ) {
+                accessButtons(model)
             }
+        case .loaded where model.items.isEmpty:
+            AnimatedStatusView(
+                "The Trash Is Empty",
+                animation: .trash,
+                description: "Items you or MacCare move to the Trash appear here until they're deleted."
+            )
         case .loaded:
             VStack(spacing: 0) {
                 header(model)
+                if model.showsOnlyMacCareItems { limitedNotice(model) }
                 Divider()
                 table(model)
             }
         }
+    }
+
+    @ViewBuilder
+    private func accessButtons(_ model: TrashViewModel) -> some View {
+        Button("Open Full Disk Access Settings…") { SystemSettingsLink.openFullDiskAccess() }
+        Button("Allow Home Folder…") {
+            Task {
+                await appState.locations.addFolders(startingAt: SystemPaths.realHomeDirectory)
+                await model.load()
+            }
+        }
+        Button("Check Again") { Task { await model.load() } }
+    }
+
+    private func limitedNotice(_ model: TrashViewModel) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: "lock.shield")
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            Text("Showing only the items MacCare moved. macOS protects the Trash, so MacCare needs Full Disk Access to see everything in it.")
+                .font(.callout)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("trash.limitedNotice")
+            Group {
+                Button("Open Full Disk Access Settings…") { SystemSettingsLink.openFullDiskAccess() }
+                Button("Check Again") { Task { await model.load() } }
+            }
+            .controlSize(.small)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(.quaternary.opacity(0.5))
     }
 
     private func header(_ model: TrashViewModel) -> some View {

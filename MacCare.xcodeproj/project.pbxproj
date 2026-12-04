@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		AB2348A030BD1520008973D9 /* Lottie in Frameworks */ = {isa = PBXBuildFile; productRef = AB2348A130BD1520008973D9 /* Lottie */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		AB23488230BD1520008973D9 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -52,6 +56,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AB2348A030BD1520008973D9 /* Lottie in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -112,6 +117,7 @@
 			);
 			name = MacCare;
 			packageProductDependencies = (
+				AB2348A130BD1520008973D9 /* Lottie */,
 			);
 			productName = MacCare;
 			productReference = AB23487430BD151F008973D9 /* MacCare.app */;
@@ -195,6 +201,9 @@
 			);
 			mainGroup = AB23486B30BD151F008973D9;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				AB2348A230BD1520008973D9 /* XCRemoteSwiftPackageReference "lottie-spm" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = AB23487530BD151F008973D9 /* Products */;
 			projectDirPath = "";
@@ -571,6 +580,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		AB2348A230BD1520008973D9 /* XCRemoteSwiftPackageReference "lottie-spm" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/airbnb/lottie-spm.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 4.6.1;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		AB2348A130BD1520008973D9 /* Lottie */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AB2348A230BD1520008973D9 /* XCRemoteSwiftPackageReference "lottie-spm" */;
+			productName = Lottie;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = AB23486C30BD151F008973D9 /* Project object */;
 }

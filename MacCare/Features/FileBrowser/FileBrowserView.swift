@@ -47,11 +47,11 @@ struct FileBrowserView: View {
     private func content(rows: [BrowserRow]) -> some View {
         let model = appState.browser
         if appState.locations.isLoaded && appState.locations.locations.isEmpty {
-            ContentUnavailableView {
-                Label("Choose a Folder to Browse", systemImage: "folder.badge.questionmark")
-            } description: {
-                Text("MacCare can only show folders you've given it access to. Choosing your Home folder lets you browse most of your files.")
-            } actions: {
+            AnimatedStatusView(
+                "Choose a Folder to Browse",
+                animation: .fileBrowser,
+                description: "MacCare can only show folders you've given it access to. Choosing your Home folder lets you browse most of your files."
+            ) {
                 Button("Choose Folder…") { addFolders() }
                     .buttonStyle(.borderedProminent)
             }

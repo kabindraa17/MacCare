@@ -8,7 +8,7 @@ struct DuplicatesView: View {
     var body: some View {
         ScanResultGate(
             idleTitle: "Scan to Find Duplicates",
-            idleSystemImage: "square.on.square",
+            feature: .duplicates,
             idleDescription: "MacCare compares files from a scan. It first looks for files of the same size, then compares their contents with SHA-256, so only exact copies are listed. Comparing only reads files. It never changes anything."
         ) { _, result in
             DuplicatesContent(
@@ -119,6 +119,7 @@ private struct SearchProgressView: View {
 
     var body: some View {
         VStack(spacing: 16) {
+            AnimationView(animation: .duplicates, size: 100)
             Text(progress.stage == .sampling ? "Comparing the Start and End of Files…" : "Comparing Whole Files with SHA-256…")
                 .font(.title3.weight(.semibold))
             ProgressView(value: progress.fraction) {
@@ -168,11 +169,11 @@ private struct DuplicateResultsView: View {
             DuplicateSummaryHeader(result: result, report: report, model: model)
             Divider()
             if report.groups.isEmpty {
-                ContentUnavailableView {
-                    Label("No Duplicates Found", systemImage: "checkmark.circle")
-                } description: {
-                    Text("No files in “\(result.root.name)” have identical contents, using the current options.")
-                }
+                AnimatedStatusView(
+                    "No Duplicates Found",
+                    animation: .success,
+                    description: "No files in “\(result.root.name)” have identical contents, using the current options."
+                )
             } else {
                 list
             }

@@ -50,10 +50,13 @@ struct LastScanCard: View {
                     .padding(.top, 4)
                 }
             } else {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("No scans yet. Choose a folder in the Storage Analyzer to see what's using space.")
-                        .foregroundStyle(.secondary)
-                    Button("Go to Storage Analyzer", action: onOpenAnalyzer)
+                HStack(alignment: .top, spacing: 14) {
+                    AnimationView(animation: .storageAnalyzer, size: 56)
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("No scans yet. Choose a folder in the Storage Analyzer to see what's using space.")
+                            .foregroundStyle(.secondary)
+                        Button("Go to Storage Analyzer", action: onOpenAnalyzer)
+                    }
                 }
             }
         }

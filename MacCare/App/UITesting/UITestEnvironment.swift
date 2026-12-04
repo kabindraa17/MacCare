@@ -27,6 +27,14 @@ enum UITestEnvironment {
         ProcessInfo.processInfo.environment[activeKey] == "1"
     }
 
+    /// When set, the welcome guide opens at launch as it does the first time. Otherwise UI tests
+    /// start with it already seen.
+    static let welcomeKey = "MACCARE_UI_TESTING_WELCOME"
+
+    static var showsWelcome: Bool {
+        ProcessInfo.processInfo.environment[welcomeKey] == "1"
+    }
+
     static var preseedsLocation: Bool {
         ProcessInfo.processInfo.environment[preseedLocationKey] == "1"
     }
@@ -347,7 +355,9 @@ extension DependencyContainer {
         let locations = UITestScanLocationRepository(preseeded: UITestEnvironment.preseedsLocation ? [fixture.home] : [])
         let history = FileCleanupHistoryRepository(storeURL: fixture.storage.appending(path: "cleanup-history.json"))
         let access = LocationAccessRegistry(repository: locations)
-        let preferences = InMemoryPreferencesRepository()
+        var initialPreferences = UserPreferences()
+        initialPreferences.hasSeenWelcome = !UITestEnvironment.showsWelcome
+        let preferences = InMemoryPreferencesRepository(initialPreferences)
         let cloudFiles = UITestCloudFiles(home: fixture.home)
         return DependencyContainer(
             scanner: FileSystemScanner(),

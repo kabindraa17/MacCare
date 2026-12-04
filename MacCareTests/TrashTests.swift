@@ -75,6 +75,18 @@ struct TrashFolderServiceTests {
         }
     }
 
+    @Test func readsItemsItKnowsThePathOf() async throws {
+        let fixture = try TrashFixture()
+        let report = try fixture.makeFile(".Trash/Report.pdf", size: 5_000)
+        let nested = try fixture.makeFile(".Trash/Folder/Inner.txt")
+        let outside = try fixture.makeFile("Documents/Notes.txt")
+        let paths = [report.path, report.path, nested.path, outside.path, fixture.trash.appending(path: "Gone.txt").path]
+
+        let items = await fixture.service().items(atPaths: paths)
+        #expect(items.map(\.name) == ["Report.pdf"], "Only items directly in the Trash that are still there, once each")
+        #expect(items.first?.fileIdentifier != nil)
+    }
+
     @Test func deletesItemsForGood() async throws {
         let fixture = try TrashFixture()
         try fixture.makeFile(".Trash/Report.pdf")
@@ -191,6 +203,23 @@ struct TrashViewModelTests {
         #expect(history.state(of: record) == .gone, "Cleanup History sees it's gone")
     }
 
+    @Test func showsTheItemsMacCareMovedWhenMacOSWontListTheTrash() async throws {
+        let (fixture, _, history, _) = try await setUp()
+        defer { withExtendedLifetime(fixture) {} }
+        let model = TrashViewModel(service: ProtectedTrash(fixture.service()), history: history, actions: RecordingFileActions())
+        await model.load()
+
+        #expect(model.state == .loaded)
+        #expect(model.showsOnlyMacCareItems)
+        let notes = try #require(model.items.first)
+        #expect(model.items.map(\.name) == ["Notes.txt"], "Items MacCare didn't move can't be found without listing")
+        #expect(model.canPutBack(notes))
+
+        await model.confirmDeletion([notes])
+        #expect(model.items.isEmpty, "Deleting still works by path")
+        #expect(model.showsOnlyMacCareItems)
+    }
+
     @Test func cancellingDeletesNothing() async throws {
         let (fixture, model, _, _) = try await setUp()
         defer { withExtendedLifetime(fixture) {} }
@@ -218,4 +247,15 @@ struct TrashViewModelTests {
         #expect(model.deletionSummary([item("A")]).hasPrefix("“A” (1 MB) will be deleted"))
         #expect(model.deletionSummary([item("A"), item("B"), item("C")]).hasPrefix("“A”, “B” and 1 more (3 MB) will be deleted"))
     }
+}
+
+/// A Trash that macOS won't list, but whose items can still be read by path.
+private struct ProtectedTrash: TrashManaging {
+    let base: TrashFolderService
+    init(_ base: TrashFolderService) { self.base = base }
+
+    func contents() async -> TrashContents { .noAccess }
+    func items(atPaths paths: [String]) async -> [TrashItem] { await base.items(atPaths: paths) }
+    func size(of item: TrashItem) async -> Int64? { await base.size(of: item) }
+    func delete(_ items: [TrashItem]) async -> [PermanentDeletionResult] { await base.delete(items) }
 }

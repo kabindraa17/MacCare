@@ -8,6 +8,8 @@ import Observation
 @MainActor
 final class AppState {
     var selection: SidebarItem? = .dashboard
+    /// The welcome guide is open. It opens by itself until it's been finished or skipped once.
+    var showsWelcome = false
 
     let errors: ErrorCenter
     let settings: SettingsModel
@@ -209,6 +211,7 @@ final class AppState {
             Task {
                 await self?.dashboard.loadCleanupActivity()
                 await self?.trash.refresh()
+                await self?.trashBin.reloadIfLoaded()
             }
         }
         history.onItemsRestored = { [weak self] in self?.browser.itemsWereRestored($0) }
@@ -247,6 +250,7 @@ final class AppState {
         await history.applyRetention(settings.preferences.historyRetention)
         await locations.load()
         _ = await locations.openAllAccess()
+        showsWelcome = !settings.preferences.hasSeenWelcome
         await scan.loadSummaries()
         await dashboard.loadCleanupActivity()
         analyzer.ensureSelection(in: locations.locations)
@@ -342,6 +346,14 @@ final class AppState {
     /// Starts scanning a location. A new scan starts a new selection session in every feature
     /// that works from scan results. By default the Storage Analyzer is shown; features with their
     /// own scan progress (such as Large & Old Files) pass `showAnalyzer: false` to stay put.
+    /// Closes the welcome guide, so it doesn't open by itself again.
+    func finishWelcome() {
+        showsWelcome = false
+        if !settings.preferences.hasSeenWelcome {
+            settings.update { $0.hasSeenWelcome = true }
+        }
+    }
+
     func startScan(of location: ScanLocation, showAnalyzer: Bool = true) {
         guard !scan.isScanning else { return }
         analyzer.selectedLocationID = location.id
@@ -410,6 +422,7 @@ final class AppState {
             await dashboard.loadCleanupActivity()
             await history.load()
             await trash.refresh()
+            await trashBin.reloadIfLoaded()
         }
     }
 

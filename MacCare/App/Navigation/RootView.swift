@@ -25,6 +25,9 @@ struct RootView: View {
         } message: { error in
             Text(error.message)
         }
+        .sheet(isPresented: Binding(get: { appState.showsWelcome }, set: { if !$0 { appState.finishWelcome() } })) {
+            WelcomeView()
+        }
         .task {
             appState.openMainWindowAction = { openWindow(id: AppState.mainWindowID) }
             await appState.bootstrap()

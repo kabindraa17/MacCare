@@ -146,6 +146,21 @@ struct SettingsView: View {
             }
 
             Section {
+                HStack(spacing: 12) {
+                    AnimationView(animation: .settings, size: 44)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Welcome Guide")
+                        Text("What MacCare does, how it keeps your files safe, and the access it needs.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("Show Guide") { appState.showsWelcome = true }
+                        .accessibilityIdentifier("settings.showWelcome")
+                }
+            }
+
+            Section {
                 Button("Restore Default Settings…") { isConfirmingReset = true }
             } footer: {
                 footer("Restores every setting on this page except your scan locations, opening at login, and the history itself.")

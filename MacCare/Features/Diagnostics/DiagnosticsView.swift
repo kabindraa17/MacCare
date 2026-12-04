@@ -42,8 +42,7 @@ private struct ScanStatusRow: View {
         HStack(spacing: 12) {
             switch appState.scan.phase {
             case .scanning(let location, let progress):
-                ProgressView()
-                    .controlSize(.small)
+                AnimationView(animation: .scanning, size: 32)
                 Text("Scanning “\(location.displayName)”… \(progress.filesVisited.formatted()) files so far")
                     .monospacedDigit()
                 Spacer()
@@ -56,9 +55,7 @@ private struct ScanStatusRow: View {
                 Spacer()
                 scanButton(selected)
             default:
-                Image(systemName: "magnifyingglass")
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
+                AnimationView(animation: .diagnostics, size: 32)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Scan a folder to check its files")
                     Text("MacCare looks for broken links, unfinished downloads and items it can't read, and measures the Trash if your Home folder is included. Scanning never changes anything.")

@@ -24,7 +24,8 @@ Under active development, in phases.
 | 10. Unused Apps and Startup Items | Apps not opened in months, launch agents and login items | Done |
 | 11. Trash | What's in the Trash, Put Back, and Delete for good | Done |
 | 12. Security Check | How startup items and apps are signed, where they run from, and macOS's own protections | Done |
-| 13. iCloud Downloads | Remove downloads of files safely in iCloud, and find files that aren't uploaded | In progress |
+| 13. iCloud Downloads | Remove downloads of files safely in iCloud, and find files that aren't uploaded | Done |
+| 14. Welcome and Animation | First-launch welcome guide, and animations for every feature, scanning and cleaning | In progress |
 
 ## Requirements
 
@@ -57,11 +58,17 @@ the test runner.
 Leave the Mac alone while the UI tests run. If another app comes to the front, MacCare can launch
 without its window or miss a click, and tests fail for reasons that have nothing to do with the code.
 
+The animations are [Lottie](https://github.com/airbnb/lottie-ios) files in
+`MacCare/Resources/Animations`, played with the `lottie-spm` package, MacCare's only dependency.
+They're generated, not drawn by hand: change `Tools/Animations/generate_animations.py` and run it
+again with `python3 Tools/Animations/generate_animations.py`. With Reduce Motion on, and in UI
+tests, each shows a still frame.
+
 ## Permissions
 
 MacCare runs in the **App Sandbox**, so it can only read folders you choose with the folder picker. It remembers those folders with security-scoped bookmarks, and you can remove them any time in Settings.
 
-**Full Disk Access** is optional. Without it, macOS-protected data (such as Mail, Messages, Safari and other apps' containers) is reported as unreadable rather than estimated, and MacCare can't look inside the Trash, so Cleanup History shows "Can't check" and Put Back may need Finder. The Trash section needs it, and access to your Home folder, to list the Trash.
+**Full Disk Access** is optional. Without it, macOS-protected data (such as Mail, Messages, Safari and other apps' containers) is reported as unreadable rather than estimated, and MacCare can't list the Trash. The Trash section then shows only the items MacCare moved there, which it can still find by their paths, and says Full Disk Access shows the rest. It also needs access to your Home folder.
 
 **Notifications** are only requested when you turn on a setting that sends them: low-storage alerts, or reports after automatic scans. If you turn notifications off in System Settings, Settings in MacCare says so and links to the right page.
 

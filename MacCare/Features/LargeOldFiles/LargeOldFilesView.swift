@@ -8,7 +8,7 @@ struct LargeOldFilesView: View {
     var body: some View {
         ScanResultGate(
             idleTitle: "Scan to Find Large and Old Files",
-            idleSystemImage: "doc.badge.clock",
+            feature: .largeOldFiles,
             idleDescription: "MacCare lists files by size and by when they were last modified, using the results of a scan. Scanning reads file sizes and dates only. It never changes or deletes anything."
         ) { _, result in
             LargeOldFilesResultsView(
@@ -56,11 +56,11 @@ private struct LargeOldFilesResultsView: View {
                 ReportSummaryHeader(report: report, result: result)
                 Divider()
                 if rows.isEmpty {
-                    ContentUnavailableView {
-                        Label("No Matching Files", systemImage: "doc.badge.clock")
-                    } description: {
-                        Text("No files in “\(result.root.name)” match these filters.")
-                    } actions: {
+                    AnimatedStatusView(
+                        "No Matching Files",
+                        animation: .largeOldFiles,
+                        description: "No files in “\(result.root.name)” match these filters."
+                    ) {
                         Button("Reset Filters", action: model.resetFilters)
                     }
                 } else {
@@ -77,7 +77,7 @@ private struct LargeOldFilesResultsView: View {
             } else if let failure = model.failureMessage {
                 ContentUnavailableView("Couldn't List Files", systemImage: "exclamationmark.triangle", description: Text(failure))
             } else {
-                ProgressView("Finding files…")
+                LoadingView("Finding files…", animation: .largeOldFiles)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
